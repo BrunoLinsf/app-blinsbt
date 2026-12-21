@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>B Lins BT · Aulas de beach tennis</title>
+<meta name="description" content="App dos alunos de beach tennis do professor Bruno Lins: aulas, presença, pagamentos e conquistas.">
+<meta name="theme-color" content="#16365f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="B Lins BT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7eedc,#0b1822);--card:light-dark(#fffaf1,#122634);--ink:light-dark(#10222f,#f3ebdb);--mut:light-dark(#5a6870,#9fb1bb);--sea:light-dark(#0e7f90,#2ec4d6);--deep:light-dark(#16365f,#0c2240);--coral:light-dark(#d4650a,#ff9a3c);--ok:light-dark(#1b7a45,#5fd193);--ball:#e4f53a;--line:light-dark(#e4d3b3,#22394b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+header{background:var(--deep);color:#fff;padding:18px 16px 22px;padding-top:max(18px,env(safe-area-inset-top))}
+header .in{max-width:880px;margin:auto;display:flex;align-items:center;gap:12px}
+header h1{font-size:34px;letter-spacing:.3px}
+header p{margin:2px 0 0;opacity:.8;font-size:14px}
+header .sp{flex:1}
+.ic{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff44;background:#ffffff14;color:#fff;display:grid;place-items:center;font-size:20px}
+main{max-width:880px;margin:auto;padding:16px 16px 110px}
+.demo{font-size:13px;color:var(--mut);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sp{flex:1}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--sea);border-color:var(--sea);color:#fff}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.warn{color:var(--coral);border-color:currentColor}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--line)}
+.chip.ok{background:var(--ok);color:#fff}.chip.bad{background:var(--coral);color:#fff}.chip.mid{background:var(--ball);color:#10222f}
+.mut{color:var(--mut);font-size:14px}
+.big{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:40px;line-height:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.kpis .card{margin:0}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--sea)}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);font-size:16px}
+.chk{display:flex;flex-wrap:wrap;gap:8px}.chk label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.chk input{width:auto;min-height:0}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{flex:1;max-width:150px;min-height:62px;border:0;background:none;font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{color:var(--sea)}
+</style>
+<style>
+.login{max-width:440px;margin:auto}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.who button{min-height:96px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-family:"Barlow Condensed",sans-serif;font-size:24px;font-weight:800}
+.who button.on{border-color:var(--sea);color:var(--sea)}
+.err{color:var(--coral);font-weight:600;font-size:14px;margin-top:8px}
+.turma h2{font-size:28px}
+.ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.p{min-height:56px;border-radius:12px;border:2px solid var(--line);background:var(--bg);text-align:left;padding:6px 10px;font-weight:600;line-height:1.2}
+.p small{display:block;font-weight:500;font-size:12px;color:var(--mut)}
+.p.s1{background:var(--ok);border-color:var(--ok);color:#fff}.p.s1 small{color:#ffffffcc}
+.p.s0{background:var(--coral);border-color:var(--coral);color:#fff}.p.s0 small{color:#ffffffcc}
+.p.s2{border-color:var(--coral);border-style:dashed}
+.daynav{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.daynav h2{flex:1;text-align:center;font-size:28px}
+.list .it{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.list .it:last-child{border-bottom:0}
+.av{width:42px;height:42px;flex:none;border-radius:50%;background:var(--sea);color:#fff;display:grid;place-items:center;font-weight:700}
+.it b{display:block}
+#modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:10;padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
+#modal.on{display:flex}
+#modal .sheet{background:var(--card);width:100%;max-width:560px;max-height:100%;overflow:auto;overscroll-behavior:contain;border-radius:20px;padding:20px 18px 24px;box-shadow:0 20px 60px #0006;animation:pop .18s ease-out}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+#modal h2{font-size:30px}
+.score{display:grid;grid-template-columns:8.5em 1fr 2em;align-items:center;gap:8px;margin:6px 0}
+.score input{min-height:32px;padding:0}
+.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.medal{text-align:center;border:1px solid var(--line);border-radius:14px;padding:12px 8px;font-size:14px;font-weight:600}
+.medal svg{width:46px;height:46px;display:block;margin:0 auto 6px}
+.medal.off{opacity:.35}
+.hero{background:var(--sea);color:#fff;border:0}
+.hero .mut{color:#ffffffcc}
+.seg{display:flex;gap:6px;background:var(--line);padding:4px;border-radius:14px;margin-bottom:14px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:10px;background:none;font-weight:600}
+.seg button.on{background:var(--card);color:var(--sea)}
+.thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.thumbs button{border:3px solid transparent;border-radius:12px;padding:0;background:none;font-size:12px;font-weight:600;overflow:hidden}
+.thumbs button.on{border-color:var(--sea);color:var(--sea)}
+.thumbs img,.cq img{width:100%;display:block;border-radius:9px;background:var(--line);aspect-ratio:4/5;object-fit:cover}
+.artbig{width:100%;max-width:420px;display:block;margin:12px auto;border-radius:14px;background:var(--line);aspect-ratio:4/5}
+.cqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.cq{border:1px solid var(--line);border-radius:14px;padding:8px;background:var(--card);text-align:left;font-size:14px}
+.cq b{display:block;margin-top:6px;line-height:1.2}
+.camp{display:flex;gap:12px;align-items:flex-start}
+.dt{flex:none;width:62px;text-align:center;border-radius:12px;background:var(--sea);color:#fff;padding:6px 0;font-weight:700;line-height:1.1}
+.dt span{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px}
+.cupom{display:inline-block;border:2px dashed var(--coral);color:var(--coral);border-radius:10px;padding:2px 10px;font-weight:700;letter-spacing:.5px}
+nav.tabs button{font-size:12px}
+</style>
+<style>
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);background:var(--coral);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;max-width:92vw;opacity:0;pointer-events:none;transition:.25s;z-index:20;box-shadow:0 6px 20px #0004}
+#toast.ok{background:var(--ok)}#toast.on{opacity:1;transform:translateX(-50%)}
+.lnk{border:0;background:none;padding:0;color:var(--sea);font-weight:700;text-decoration:underline;cursor:pointer;font-size:inherit}
+.regras h3{font-size:20px;margin:16px 0 4px}.regras p{margin:0}
+.seg label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:10px;background:var(--card);font-weight:600}
+button:disabled{opacity:.6}
+.pfoto{width:84px;height:84px;border-radius:50%;object-fit:cover;flex:none;border:3px solid #ffffffaa;background:#ffffff22;display:grid;place-items:center}
+.pini{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:32px;color:#fff;background:var(--deep)}
+</style>
+</head>
+<body>
+<div id="app"><header><div class="in"><img src="logo.webp" width="64" height="64" alt="Logo"><div><h1>B Lins BT</h1><p>Carregando…</p></div></div></header></div>
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
