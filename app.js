@@ -199,7 +199,7 @@ function gam(a){
   let cedo=0;for(const k in S.att){if(S.sess[k]==='ok'&&S.att[k][a.id]===1){const t=T(k.slice(11));if(t&&t.hora<'07:00')cedo++}}
   const prevM=addM(mesOf(TODAY),-1),pm=stats(a.id,prevM);
   let streak=0;for(let w=0;w<20;w++){const end=addD(TODAY,-7*w),ini2=addD(end,-6);let ok=false;for(const k in S.att){const d=k.slice(0,10);if(d>=ini2&&d<=end&&S.att[k][a.id]===1){ok=true;break}}if(ok)streak++;else if(w>0)break}
-  const cq=S.conq.filter(c=>c.sid===a.id);
+  const cq=S.conq.filter(c=>c.sid===a.id&&c.status!=='pendente');
   const M=[['Primeira aula',s.p>=1],['10 aulas',s.p>=10],['25 aulas',s.p>=25],['Mês perfeito',pm.p>=4&&pm.f===0],['Madrugador',cedo>=5],['Em chamas',streak>=4],['Competidor',cq.length>0],['Pódio',cq.some(c=>rank(c.col)<=3)]];
   const xp=s.p*10+M.filter(m=>m[1]).length*50+cq.reduce((x,c)=>x+(XPC[c.col]||30),0);
   const lv=xp<200?['Bronze',200]:xp<400?['Prata',400]:xp<700?['Ouro',700]:['Diamante',xp];
@@ -232,21 +232,30 @@ function vAluno(){
     const viz=(S.rank[a.id]||[]).map(r=>({o:{id:r.aluno_id,nome:r.nome},p:r.presentes,n:r.total,fr:r.total>=2?Math.round(100*r.presentes/r.total):-1})).sort((x,y)=>y.fr-x.fr||y.p-x.p);
     const pos=viz.findIndex(x=>x.o.id===a.id)+1;
     const cor=['#c98b4b','#c98b4b','#9aa6ad','#e2b33c','#3f9fd6','#d9481f','#1b7a45','#e2b33c'];
-    const meus=S.conq.filter(c=>c.sid===a.id).sort((x,y)=>y.data.localeCompare(x.data));
-    const mural=S.conq.slice().sort((x,y)=>y.data.localeCompare(x.data)).slice(0,8);
-    body=`<div class="card hero"><div class="row"><div><div class="mut">Nível</div><h2 style="font-size:40px">${g.lv[0]}</h2></div><span class="sp"></span><div style="text-align:right"><div class="big">${g.xp} XP</div><div class="mut">${g.streak} semana(s) seguidas</div></div></div><div class="bar" style="margin-top:12px;background:#ffffff33"><i style="width:${pct}%;background:var(--ball)"></i></div><div class="mut" style="margin-top:4px">${g.lv[0]==='Diamante'?'Nível máximo':`${nxt-g.xp} XP para o próximo nível`} · 10 XP por aula, 50 por medalha</div></div>
+    const meus=S.conq.filter(c=>c.sid===a.id).sort((x,y)=>y.data.localeCompare(x.data)),ok=meus.filter(c=>c.status!=='pendente');
+    const nT=ok.filter(c=>rank(c.col)===1).length,nV=ok.filter(c=>rank(c.col)===2).length,nP=ok.filter(c=>rank(c.col)===3).length;
+    const resumo=ok.length?`Participou de ${ok.length} campeonato${ok.length>1?'s':''}`+[[nT,'título','títulos'],[nV,'vice','vices'],[nP,'3º lugar','3º lugares']].filter(x=>x[0]).map(x=>`, ${x[0]} ${x[0]>1?x[2]:x[1]}`).join('').replace(/, ([^,]*)$/,' e $1'):'Ainda sem campeonatos registrados';
+    const mural=S.conq.filter(c=>c.status!=='pendente').sort((x,y)=>y.data.localeCompare(x.data)).slice(0,8);
+    const av=a.foto?`<img data-sb="fotos" data-sp="${esc(a.foto)}" alt="Foto de ${esc(a.nome)}" class="pfoto">`:`<span class="pfoto pini">${esc(ini(a.nome))}</span>`;
+    body=`<div class="card hero"><div class="row" style="align-items:center;flex-wrap:nowrap">${av}<div class="sp"><h2 style="font-size:32px">${esc(a.nome)}</h2><div class="mut">${esc(a.nivel)}${a.desde?' · aluno desde '+MESES[pd(a.desde).getMonth()]+'/'+a.desde.slice(0,4):''}</div><div class="mut">${[a.raquete&&a.raquete!=='Ainda não tenho'?'Raquete '+esc(a.raquete):'',a.instagram?esc(a.instagram):''].filter(Boolean).join(' · ')}</div></div></div>
+    <button class="btn sm" data-a="editperfil" style="margin-top:10px;background:#ffffff22;color:#fff;border-color:#ffffff55">Editar meu perfil</button>
+    <div class="row" style="margin-top:14px"><div><div class="mut">Nível</div><div class="big" style="font-size:34px">${g.lv[0]}</div></div><span class="sp"></span><div style="text-align:right"><div class="big" style="font-size:34px">${g.xp} XP</div><div class="mut">${g.streak} semana(s) seguidas</div></div></div><div class="bar" style="margin-top:8px;background:#ffffff33"><i style="width:${pct}%;background:var(--ball)"></i></div><div class="mut" style="margin-top:4px">${g.lv[0]==='Diamante'?'Nível máximo':`${nxt-g.xp} XP para o próximo nível`} · 10 XP por aula, 50 por medalha</div></div>
+    <div class="card"><h3 style="font-size:22px">Meus campeonatos</h3><p style="margin:4px 0 10px;font-weight:600">${resumo}</p>
+    <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px">${ok.length}</div><div class="mut">disputados</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#c99a12">${nT}</div><div class="mut">títulos</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#8a98a3">${nV}</div><div class="mut">vices</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#b0743a">${nP}</div><div class="mut">3º lugar</div></div></div>
+    <div class="list">${meus.map(c=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:6px 8px"><span class="sp" style="flex:1 1 100%"><b>${esc(c.camp)}</b><span class="mut">${fmtD(c.data)}${c.cat?' · '+esc(c.cat):''}${c.dupla?' · com '+esc(c.dupla):''}</span></span><span class="chip ${rank(c.col)<=3?'ok':''}">${esc(c.col)}</span>${c.status==='pendente'?'<span class="chip mid">Aguardando professor</span>':`<button class="btn sm" data-a="verarte" data-id="${c.id}">Arte</button>`}</div>`).join('')}</div>
+    <button class="btn pri" data-a="novapart" style="width:100%;margin-top:10px">+ Registrar participação em campeonato</button>
+    <p class="mut" style="margin:6px 0 0">Pontos: campeão 150, vice 100, 3º lugar 75, semifinal 50, quartas 40, oitavas 35, participação 30. Valem depois que o professor confirmar.</p></div>
     <div class="card"><h3 style="font-size:22px;margin-bottom:10px">Medalhas</h3><div class="medals">${g.M.map(([n,ok],i)=>`<div class="medal ${ok?'':'off'}"><svg viewBox="0 0 48 48"><path d="M16 2h6l4 12h-6zM32 2h-6l-4 12h6z" fill="var(--sea)"/><circle cx="24" cy="30" r="14" fill="${cor[i]}"/><circle cx="24" cy="30" r="9" fill="none" stroke="#fff8" stroke-width="2"/></svg>${n}</div>`).join('')}</div></div>
     <div class="card"><h3 style="font-size:22px">Ranking ${menor(a)?'kids ':''}da turma no mês</h3><p class="mut" style="margin:2px 0 8px">Pela porcentagem de presença nas aulas marcadas, então vale igual para quem faz 1 ou 2 vezes por semana. Faltas avisadas e repostas não contam. ${pos?`Você está em ${pos}º.`:''}</p>${viz.slice(0,8).map((x,i)=>`<div class="row" style="padding:6px 0;${x.o.id===a.id?'font-weight:700;color:var(--sea)':''}"><span style="width:2em">${i+1}º</span><span class="sp">${esc(first(x.o.nome))} ${esc(x.o.nome.split(' ').slice(-1)[0][0])}.</span><b>${x.fr<0?'—':x.fr+'%'}</b><span class="mut" style="width:5.5em;text-align:right">${x.p} de ${x.n} aulas</span></div>`).join('')}</div>
-    <div class="card"><h3 style="font-size:22px">Meus resultados em campeonatos</h3><p class="mut" style="margin:2px 0 10px">Cada resultado vale pontos: campeão 150, vice 100, 3º lugar 75, participação 30.</p>${meus.length?`<div class="cqs">${meus.map(cqCard).join('')}</div>`:'<p class="mut">Jogou um campeonato? Conte para o professor e ele registra aqui.</p>'}</div>
     <div class="card"><h3 style="font-size:22px;margin-bottom:10px">Mural de conquistas da turma</h3><div class="cqs">${mural.map(cqCard).join('')}</div></div>`;
   }
-  return shell('Minhas aulas',a.nome,body,[['inicio','Início','inicio'],['evol','Evolução','evol'],['gam','Conquistas','medal']],aview);
+  return shell('Minhas aulas',a.nome,body,[['inicio','Início','inicio'],['evol','Evolução','evol'],['gam','Perfil','medal']],aview);
 }
 
 /* ---------- CONQUISTAS: ARTES ---------- */
-const COLS=['Campeão','Campeã','Vice-campeão','Vice-campeã','3º lugar','Semifinal','Quartas de final','Participação'];
-const XPC={'Campeão':150,'Campeã':150,'Vice-campeão':100,'Vice-campeã':100,'3º lugar':75,'Semifinal':50,'Quartas de final':40,'Participação':30};
-function rank(c){return c.startsWith('Camp')?1:c.startsWith('Vice')?2:c==='3º lugar'?3:c==='Semifinal'?4:c==='Quartas de final'?5:9}
+const COLS=['Campeão','Campeã','Vice-campeão','Vice-campeã','3º lugar','Semifinal','Quartas de final','Oitavas de final','Fase de grupos','Participação'];
+const XPC={'Campeão':150,'Campeã':150,'Vice-campeão':100,'Vice-campeã':100,'3º lugar':75,'Semifinal':50,'Quartas de final':40,'Oitavas de final':35,'Fase de grupos':30,'Participação':30};
+function rank(c){return c.startsWith('Camp')?1:c.startsWith('Vice')?2:c==='3º lugar'?3:c==='Semifinal'?4:c==='Quartas de final'?5:c==='Oitavas de final'?6:c==='Fase de grupos'?7:9}
 const BADGE=c=>['','1º','2º','3º','SF','QF'][rank(c)]||'';
 const MODELS=['Destaque','Revista','Placar','Diagonal'];
 const autoModel=c=>({1:4,2:1,3:3}[rank(c.col)]||2);
@@ -363,8 +372,8 @@ function campList(prof){
 function vEventos(){
   const seg=`<div class="seg"><button data-a="evtab" data-v="conq" class="${evTab==='conq'?'on':''}">Conquistas</button><button data-a="evtab" data-v="camps" class="${evTab==='camps'?'on':''}">Próximos campeonatos</button></div>`;
   if(evTab==='camps')return seg+`<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Campeonatos e cupons</h2><span class="sp"></span><button class="btn pri" data-a="newcamp">+ Campeonato</button></div><div class="card">${campList(true)}</div><p class="mut">Os alunos veem os campeonatos futuros e os cupons na tela inicial deles.</p>`;
-  const l=S.conq.slice().sort((a,b)=>b.data.localeCompare(a.data));
-  return seg+`<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Conquistas dos alunos</h2><span class="sp"></span><button class="btn pri" data-a="newconq">+ Registrar conquista</button></div>
+  const pend=S.conq.filter(c=>c.status==='pendente'),l=S.conq.filter(c=>c.status!=='pendente').sort((a,b)=>b.data.localeCompare(a.data));
+  return seg+`${pend.length?`<div class="card" style="border:2px solid var(--coral)"><h3 style="font-size:22px">Resultados enviados pelos alunos: ${pend.length}</h3><div class="list">${pend.map(c=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:8px"><span class="sp" style="flex:1 1 100%"><b>${esc(c.nome)} · ${esc(c.col)}</b><span class="mut">${esc(c.camp)} · ${fmtD(c.data)}${c.cat?' · '+esc(c.cat):''}${c.dupla?' · com '+esc(c.dupla):''}</span></span><button class="btn sm pri" data-a="confconq" data-id="${c.id}">Confirmar</button><button class="btn sm" data-a="editconq" data-id="${c.id}">Editar</button><button class="btn sm warn" data-a="delconq" data-id="${c.id}">Recusar</button></div>`).join('')}</div></div>`:''}<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Conquistas dos alunos</h2><span class="sp"></span><button class="btn pri" data-a="newconq">+ Registrar conquista</button></div>
   <div class="cqs">${l.map(c=>{const a=A(c.sid);return `<div class="cq"><img data-thumb="${c.id}" data-f="post" alt="Arte"><b>${esc(c.col)} · ${esc(c.nome)}</b><span class="mut">${esc(c.camp)} · ${fmtD(c.data)}</span><div class="row" style="margin-top:8px;gap:6px"><button class="btn sm pri" data-a="studio" data-id="${c.id}">Criar arte</button><button class="btn sm" data-a="editconq" data-id="${c.id}">Editar</button></div></div>`}).join('')||'<p class="mut">Nenhuma conquista ainda.</p>'}</div>`;
 }
 let pendFoto;
@@ -488,7 +497,7 @@ async function reload(){
       precos:(r.precos&&r.precos.length?r.precos:[{desde:'2000-01',valor:+r.valor}]).map(x=>({desde:x.desde,valor:+x.valor}))})),
     att:{},sess:{},rep:{},
     pays:pays.map(p=>({id:p.id,sid:p.aluno_id,mes:p.mes,valor:+p.valor,data:p.data,forma:p.forma,ref:p.ref||'',comp:p.comp_path,status:p.status})),
-    evals:{},conq:conq.map(c=>({id:c.id,sid:c.aluno_id,nome:c.aluno_nome,col:c.col,camp:c.camp,cat:c.cat||'',data:c.data,dupla:c.dupla||'',foto:c.foto_path,modelo:c.modelo||0,legenda:c.legenda||''})),
+    evals:{},conq:conq.map(c=>({id:c.id,status:c.status||'ok',sid:c.aluno_id,nome:c.aluno_nome,col:c.col,camp:c.camp,cat:c.cat||'',data:c.data,dupla:c.dupla||'',foto:c.foto_path,modelo:c.modelo||0,legenda:c.legenda||''})),
     camps:camps.map(k=>({...k,local:k.local||'',link:k.link||'',cupom:k.cupom||'',desconto:k.desconto||'',obs:k.obs||''})),
     cfg:{prof:cfg.prof||'Bruno',pix:cfg.pix||''},profs:{},rank:{}};
   profs.forEach(p=>S.profs[p.id]=p);
@@ -587,6 +596,26 @@ function installCard(){
   ${installEvt?'<button class="btn pri" data-a="install" style="margin-top:8px">Instalar app</button>':ios?'<p style="margin:6px 0 0">No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Adicionar à Tela de Início</b>.</p>':'<p style="margin:6px 0 0">No Chrome, toque nos <b>três pontinhos ⋮</b> e depois em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>'}</div>`;
 }
 
+/* ---------- perfil do aluno e participação ---------- */
+function fMeuPerfil(a){pendPerfil=undefined;
+  return `<div class="row"><h2>Meu perfil</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <form id="fmeuperfil" data-id="${a.id}"><div style="text-align:center;margin:10px 0">${a.foto?`<img id="cfp" data-sb="fotos" data-sp="${esc(a.foto)}" alt="Sua foto" class="pfoto" style="width:120px;height:120px">`:`<img id="cfp" alt="" class="pfoto" style="width:120px;height:120px;display:none"><span class="pfoto pini" id="cfi" style="width:120px;height:120px;font-size:44px;margin:auto">${esc(ini(a.nome))}</span>`}</div>
+  <div style="text-align:center"><label for="cfo" class="btn" style="display:inline-flex;align-items:center;margin:0;font-weight:600">${a.foto?'Trocar foto':'Colocar foto'}</label><input id="cfo" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></div>
+  <label for="pig">Instagram</label><input id="pig" value="${esc(a.instagram||'')}" placeholder="@seuperfil">
+  <label for="prq">Marca da raquete</label><select id="prq"><option value="">Escolha</option>${RAQ.map(x=>`<option ${a.raquete===x?'selected':''}>${esc(x)}</option>`).join('')}</select>
+  <button class="btn pri" style="width:100%;margin-top:16px">Salvar</button></form>`}
+function fPart(a){pendFoto=undefined;
+  return `<div class="row"><h2>Registrar participação</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <p class="mut">O professor confere e confirma. Depois disso, o resultado aparece no seu perfil e vale pontos.</p>
+  <form id="fpart" data-id="${a.id}"><label for="xn">Campeonato</label><input id="xn" required list="xnl" placeholder="Ex.: Confra Beach Jockey Club"><datalist id="xnl">${S.camps.map(k=>`<option value="${esc(k.nome)}">`).join('')}</datalist>
+  <label for="xd">Data</label><input id="xd" type="date" value="${TODAY}">
+  <label for="xk">Categoria</label><input id="xk" placeholder="Ex.: Categoria C masculina">
+  <label for="xc">Até onde você foi?</label><select id="xc">${['Campeão','Campeã','Vice-campeão','Vice-campeã','3º lugar','Semifinal','Quartas de final','Oitavas de final','Fase de grupos'].map(x=>`<option>${x}</option>`).join('')}</select>
+  <label for="xp">Parceiro(a) de dupla</label><input id="xp">
+  <label>Foto do campeonato <span class="mut">(opcional, vira a arte)</span></label><label for="qf" class="btn" style="display:inline-flex;align-items:center;margin:0;font-weight:600">Escolher foto</label><input id="qf" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"><img id="qfp" alt="" style="display:none;max-width:160px;border-radius:10px;margin-top:8px">
+  <div class="err" id="qerr"></div>
+  <button class="btn pri" style="width:100%;margin-top:16px">Enviar para o professor</button></form>`}
+
 /* =================== RENDER =================== */
 function render(){
   let h;
@@ -655,6 +684,10 @@ document.addEventListener('click',async e=>{
     case'newaluno':modal(fAluno(null));break;
     case'ativo':a.status=a.ativo?'inativo':'ativo';a.ativo=!a.ativo;close();render();await run(sb.from('alunos').update({status:a.status}).eq('id',a.id));break;
     case'recusar':if(b.dataset.ok){close();S.alunos=S.alunos.filter(x=>x.id!==a.id);render();await run(sb.from('alunos').delete().eq('id',a.id));if(a.foto)sb.storage.from('fotos').remove([a.foto]);toast('Cadastro recusado e apagado.',1)}else{b.dataset.ok=1;b.textContent='Toque de novo para recusar e apagar'}break;
+    case'editperfil':modal(fMeuPerfil(A(ses.id)));break;
+    case'novapart':modal(fPart(A(ses.id)));break;
+    case'confconq':{const c=S.conq.find(q=>q.id===d.id);c.status='ok';render();await run(sb.from('conquistas').update({status:'ok'}).eq('id',c.id));toast('Resultado confirmado! Já vale pontos para o aluno.',1)}break;
+    case'delpart':if(b.dataset.ok){const c=S.conq.find(q=>q.id===d.id);S.conq=S.conq.filter(q=>q!==c);close();render();await run(sb.from('conquistas').delete().eq('id',c.id))}else{b.dataset.ok=1;b.textContent='Toque de novo para apagar'}break;
     case'turma':modal(fTurma(T(d.id)));break;
     case'newturma':modal(fTurma(null));break;
     case'delturma':{const n=S.alunos.filter(x=>x.turmas.includes(d.id));if(b.dataset.ok){S.turmas=S.turmas.filter(t=>t.id!==d.id);n.forEach(x=>x.turmas=x.turmas.filter(t=>t!==d.id));close();render();
@@ -726,7 +759,7 @@ document.addEventListener('change',async e=>{
   try{
   if(t.id==='qf'){pendFoto=await readImg(t.files[0],1400,'image/jpeg');const p=$('#qfp');p.src=pendFoto;p.style.display='block'}
   if(t.id==='pc'){pendComp=await readImg(t.files[0],1600,'image/jpeg');const p=$('#pcp');p.src=pendComp;p.style.display='block'}
-  if(t.id==='cfo'){pendPerfil=await readImg(t.files[0],700,'image/jpeg');const p=$('#cfp');p.src=pendPerfil;p.style.display='block'}
+  if(t.id==='cfo'){pendPerfil=await readImg(t.files[0],700,'image/jpeg');const p=$('#cfp');p.removeAttribute('data-sp');p.src=pendPerfil;p.style.display='block';const i=$('#cfi');if(i)i.style.display='none'}
   if(t.dataset.pid){const p=S.pays.find(x=>x.id===t.dataset.pid),img=await readImg(t.files[0],1600,'image/jpeg');t.disabled=true;
     const path=await upload('comprovantes',`${p.sid}/${p.id}-${Date.now()}.jpg`,img);p.comp=path;await run(sb.from('pagamentos').update({comp_path:path}).eq('id',p.id));modal(fPays(A(p.sid),p.mes));render()}
   }catch(x){toast('Não consegui abrir essa imagem.')}
@@ -802,6 +835,15 @@ document.addEventListener('submit',async e=>{
     lock(true);S.sess[k]='cancelada';S.sessInfo[k]={motivo,repoe};await saveSess(k);
     const t=T(k.slice(11)),msg=`Atenção, turma ${t?t.hora+' '+t.nivel:''}: a aula de ${fmtD(k.slice(0,10)).toLowerCase()} está cancelada. Motivo: ${motivo.toLowerCase()}.${repoe?' Todos ganham uma aula de reposição: é só marcar pelo app.':''}`;
     render();modal(`<div class="row"><h2>Aula cancelada</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div><p>${esc(motivo)}${repoe?' · os alunos já veem a reposição no app.':''}</p><p class="mut">Avise a turma:</p><p style="background:var(--bg);padding:12px;border-radius:12px">${esc(msg)}</p><div class="row"><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Mandar no WhatsApp</a><button class="btn" data-a="copy" data-t="${esc(msg)}">Copiar mensagem</button></div>`);
+  }else if(f.id==='fmeuperfil'){
+    const a=A(f.dataset.id);lock(true);const upd={instagram:v('pig')||null,raquete:v('prq')||null};
+    if(pendPerfil){upd.foto_path=await upload('fotos',`perfil/${a.id}/${Date.now()}.jpg`,pendPerfil)}
+    await run(sb.from('alunos').update(upd).eq('id',a.id));Object.assign(a,upd);if(upd.foto_path)a.foto=upd.foto_path;close();render();toast('Perfil atualizado!',1);
+  }else if(f.id==='fpart'){
+    const a=A(f.dataset.id);if(!v('xn')){$('#qerr').textContent='Informe o campeonato.';return}
+    lock(true);const c={id:uid(),status:'pendente',sid:a.id,nome:a.nome,col:v('xc'),camp:v('xn'),cat:v('xk'),data:v('xd')||TODAY,dupla:v('xp'),foto:null,modelo:0,legenda:''};
+    if(pendFoto){try{c.foto=await upload('fotos',`perfil/${a.id}/conq-${Date.now()}.jpg`,pendFoto)}catch(x){}}
+    await run(sb.from('conquistas').insert({...conqRow(c),status:'pendente'}),'Não deu para enviar agora. Tente de novo.');S.conq.unshift(c);close();render();toast('Enviado! O professor vai confirmar.',1);
   }else if(f.id==='fcfg'){
     lock(true);const row={prof:v('cp')||'Bruno',pix:v('cx')};await run(sb.from('config').update(row).eq('id',1));Object.assign(S.cfg,row);close();render();toast('Salvo.',1);
   }
