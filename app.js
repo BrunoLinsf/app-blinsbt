@@ -124,7 +124,7 @@ function fAluno(a){
   <label for="fco">Conta de acesso no app</label><select id="fco">${contas.map(c=>`<option value="${c.id}" ${c.id===a.conta_id?'selected':''}>${c.id===me.id?'Minha conta (aluno sem app)':esc((c.nome||'Sem nome')+' · '+(c.email||''))}</option>`).join('')}</select>
   <p class="mut" style="margin:4px 0 0">Cadastrou um aluno por aqui? Quando a família criar a conta no app, escolha a conta dela acima para ela ver as aulas e pagamentos.</p>
   <div class="err" id="aerr"></div>
-  <div class="row" style="margin-top:16px"><button class="btn pri">${pend?'Salvar e aprovar':'Salvar'}</button>${n||pend?'':`<button type="button" class="btn warn" data-a="ativo" data-id="${a.id}">${a.ativo?'Inativar aluno':'Reativar aluno'}</button>`}</div></form>
+  <div class="row" style="margin-top:16px"><button class="btn pri">${pend?'Salvar e aprovar':'Salvar'}</button>${pend?`<button type="button" class="btn warn" data-a="recusar" data-id="${a.id}">Recusar cadastro</button>`:''}${n||pend?'':`<button type="button" class="btn warn" data-a="ativo" data-id="${a.id}">${a.ativo?'Inativar aluno':'Reativar aluno'}</button>`}</div></form>
   ${n||pend?'':`<h2 style="font-size:24px;margin-top:22px">Avaliação técnica</h2>
   <form id="feval" data-id="${a.id}">${FUND.map((f,i)=>{const v=last?last.notas[f]:3;return `<div class="score"><span>${f}</span><input type="range" min="1" max="5" value="${v}" id="ev${i}" aria-label="${f}"><b id="evo${i}">${v}</b></div>`}).join('')}
   <label for="evc">Comentário para o aluno</label><textarea id="evc" rows="2" placeholder="Ex.: melhorar a base no smash"></textarea>
@@ -588,7 +588,7 @@ function render(){
       if(!ses||!meus.some(a=>a.id===ses.id))ses={role:'aluno',id:(meus.find(a=>a.ativo)||meus[0]).id};
       const a=A(ses.id);
       const sw=`<div class="row" style="margin-bottom:12px;gap:8px">${meus.length>1?meus.map(x=>`<button class="btn sm ${x.id===a.id?'pri':''}" data-a="pick" data-id="${x.id}">${esc(first(x.nome))}</button>`).join(''):''}<button class="btn sm" data-a="addcad">+ Cadastrar ${meus.length?'outro aluno':'aluno'}</button></div>`;
-      if(a.status==='pendente')h=`<header><div class="in">${ball(52)}<div><h1>Minhas aulas</h1><p>${esc(a.nome)}</p></div><span class="sp"></span><button class="ic" data-a="menu" aria-label="Menu">⋯</button></div></header><main>${sw}<div class="card hero"><h2 style="font-size:32px">Cadastro enviado!</h2><p style="margin:8px 0 0">O professor ${esc(S.cfg.prof)} vai confirmar a turma e o valor de ${esc(first(a.nome))}. Assim que ele aprovar, as aulas aparecem aqui.</p></div>${installCard()}<div class="card"><h3 style="font-size:22px;margin-bottom:8px">Próximos campeonatos</h3>${campList(false)}</div></main>`;
+      if(a.status==='pendente')h=`<header><div class="in">${ball(52)}<div><h1>Minhas aulas</h1><p>${esc(a.nome)}</p></div><span class="sp"></span><button class="ic" data-a="menu" aria-label="Menu">⋯</button></div></header><main>${sw}<div class="card hero"><h2 style="font-size:32px">Cadastro enviado!</h2><p style="margin:8px 0 0">O professor vai confirmar a turma e o valor de ${esc(first(a.nome))}. Assim que ele aprovar, as aulas aparecem aqui.</p></div>${installCard()}</main>`;
       else{h=vAluno().replace('<main>','<main>'+sw+(aview==='inicio'?installCard():''))}
     }
   }
@@ -634,6 +634,7 @@ document.addEventListener('click',async e=>{
     case'aluno':modal(fAluno(a));break;
     case'newaluno':modal(fAluno(null));break;
     case'ativo':a.status=a.ativo?'inativo':'ativo';a.ativo=!a.ativo;close();render();await run(sb.from('alunos').update({status:a.status}).eq('id',a.id));break;
+    case'recusar':if(b.dataset.ok){close();S.alunos=S.alunos.filter(x=>x.id!==a.id);render();await run(sb.from('alunos').delete().eq('id',a.id));if(a.foto)sb.storage.from('fotos').remove([a.foto]);toast('Cadastro recusado e apagado.',1)}else{b.dataset.ok=1;b.textContent='Toque de novo para recusar e apagar'}break;
     case'turma':modal(fTurma(T(d.id)));break;
     case'newturma':modal(fTurma(null));break;
     case'delturma':{const n=S.alunos.filter(x=>x.turmas.includes(d.id));if(b.dataset.ok){S.turmas=S.turmas.filter(t=>t.id!==d.id);n.forEach(x=>x.turmas=x.turmas.filter(t=>t!==d.id));close();render();
