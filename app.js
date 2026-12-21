@@ -86,6 +86,34 @@ function vHoje(){
   <p class="mut">Toque no nome: presente → faltou → limpar.</p>`;
 }
 
+/* ---------- RELATOS DE TORNEIO ---------- */
+const FUND2=['Saque','Smash','Voleio','Defesa','Curta','Posicionamento','Pontos decisivos'];
+const NV={bem:['Foi bem','ok'],normal:['Normal','mid'],melhorar:['Precisa melhorar','bad']};
+function relatoCard(r,prof){const a=A(r.sid),grp=k=>FUND2.filter(f=>r.notas[f]===k);
+  return `<div class="card rel" style="margin-top:10px"><div class="row" style="gap:4px 10px"><b>${prof&&a?esc(a.nome)+' · ':''}${esc(r.camp||'Torneio')}</b><span class="sp"></span><span class="mut">${fmtD(r.data)}${r.conf?` · confiança ${r.conf}/5`:''}</span></div>
+  ${grp('bem').length?`<div class="row" style="gap:6px;margin-top:8px"><span class="mut">Foi bem:</span>${grp('bem').map(f=>`<span class="chip ok">${f}</span>`).join('')}</div>`:''}
+  ${grp('melhorar').length?`<div class="row" style="gap:6px;margin-top:6px"><span class="mut">Precisa melhorar:</span>${grp('melhorar').map(f=>`<span class="chip bad">${f}</span>`).join('')}</div>`:''}
+  ${r.funcionou?`<p style="margin:8px 0 0"><b>Funcionou:</b> ${esc(r.funcionou)}</p>`:''}
+  ${r.travou?`<p style="margin:6px 0 0"><b>Travou:</b> ${esc(r.travou)}</p>`:''}
+  ${r.resposta?`<div class="plano"><b>Plano do professor</b><p style="margin:4px 0 0">${esc(r.resposta)}</p></div>`:''}
+  ${prof?`<form class="fresp" data-id="${r.id}"><label for="rs${r.id}">${r.resposta?'Atualizar o plano':'Responder com um plano'}</label><textarea id="rs${r.id}" rows="2" placeholder="Ex.: esta semana, 20 smashes em ponto decisivo no fim do treino">${esc(r.resposta||'')}</textarea><button class="btn sm pri" style="margin-top:8px">${r.resposta?'Atualizar plano':'Enviar plano'}</button></form>`:r.resposta?'':'<p class="mut" style="margin:8px 0 0">Aguardando o plano do professor.</p>'}</div>`}
+function sentiChart(sid,aval){const rs=(S.relatos||[]).filter(r=>r.sid===sid).sort((x,y)=>x.data.localeCompare(y.data)).slice(-8);if(!rs.length)return '';
+  const col={bem:'var(--ok)',normal:'#d8c07a',melhorar:'var(--coral)'};
+  return `<div class="card"><h3 style="font-size:22px">Como você se sentiu nos torneios</h3><p class="mut" style="margin:2px 0 10px">Cada bolinha é um torneio, do mais antigo ao mais recente. Verde: foi bem · amarelo: normal · laranja: precisa melhorar · vazia: não marcou.</p>
+  ${FUND2.map(f=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap"><span style="width:8.5em;flex:none">${f}</span><span class="sp" style="display:flex;gap:6px">${rs.map(r=>`<i title="${esc(r.camp||'')}" style="width:18px;height:18px;border-radius:50%;flex:none;${col[r.notas[f]]?'background:'+col[r.notas[f]]:'border:2px solid var(--line)'}"></i>`).join('')}</span>${aval&&aval.notas&&aval.notas[f]?`<span class="mut" style="flex:none">prof.: ${aval.notas[f]}/5</span>`:''}</div>`).join('')}</div>`}
+function fRelato(a,c){
+  return `<div class="row"><h2>Como foi o seu jogo?</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <p class="mut">${c?esc(c.camp)+' · '+fmtD(c.data)+' · ':''}leva uns 30 segundos</p>
+  <form id="frelato" data-id="${a.id}" data-c="${c?c.id:''}">
+  ${FUND2.map((f,i)=>`<div class="fr"><span>${f}</span><div class="tri">${['bem','normal','melhorar'].map(k=>`<label class="t-${k}"><input type="radio" name="f${i}" value="${k}">${NV[k][0]}</label>`).join('')}</div></div>`).join('')}
+  <label for="rf">O que funcionou? <span class="mut">(opcional)</span></label><textarea id="rf" rows="2" placeholder="Ex.: meu saque entrou bem, estava confiante no smash"></textarea>
+  <label for="rt">O que travou? <span class="mut">(opcional)</span></label><textarea id="rt" rows="2" placeholder="Ex.: fiquei com medo de arriscar a curta no ponto decisivo"></textarea>
+  <p class="mut" style="margin:4px 0 0">Dica: toque no microfone do teclado e fale, em vez de digitar.</p>
+  <label>Sua confiança no torneio</label><div class="tri">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="cf" value="${n}">${n}</label>`).join('')}</div>
+  <div class="err" id="rerr"></div>
+  <button class="btn pri" style="width:100%;margin-top:16px">Enviar relato</button></form>`;
+}
+
 /* ---------- PROFESSOR: ALUNOS ---------- */
 let busca='',filtro='ativos';
 const idadeTxt=a=>a.nasc?`${idade(a)} anos`:'';
@@ -132,7 +160,8 @@ function fAluno(a){
   <form id="feval" data-id="${a.id}">${FUND.map((f,i)=>{const v=last?last.notas[f]:3;return `<div class="score"><span>${f}</span><input type="range" min="1" max="5" value="${v}" id="ev${i}" aria-label="${f}"><b id="evo${i}">${v}</b></div>`}).join('')}
   <label for="evc">Comentário para o aluno</label><textarea id="evc" rows="2" placeholder="Ex.: melhorar a base no smash"></textarea>
   <button class="btn pri" style="margin-top:10px">Salvar avaliação</button></form>
-  ${ev.slice().reverse().map(e=>`<div class="card" style="margin-top:10px"><b>${fmtD(e.data)}</b><div class="mut">${FUND.map(f=>`${f} ${e.notas[f]}`).join(' · ')}</div>${e.com?`<p style="margin:6px 0 0">${esc(e.com)}</p>`:''}</div>`).join('')}`}`;
+  ${ev.slice().reverse().map(e=>`<div class="card" style="margin-top:10px"><b>${fmtD(e.data)}</b><div class="mut">${FUND.map(f=>`${f} ${e.notas[f]}`).join(' · ')}</div>${e.com?`<p style="margin:6px 0 0">${esc(e.com)}</p>`:''}</div>`).join('')}
+  ${(()=>{const rs=(S.relatos||[]).filter(r=>r.sid===a.id);return rs.length?`<h2 style="font-size:24px;margin-top:22px">Relatos de torneio</h2>${sentiChart(a.id,last)}${rs.map(r=>relatoCard(r,true)).join('')}`:''})()}`}`;
 }
 
 /* ---------- PROFESSOR: PAGAMENTOS ---------- */
@@ -187,6 +216,8 @@ function vPainel(){
   ${sum.map(({a,s})=>`<div class="it" style="display:flex;gap:10px;align-items:center;padding:8px 0"><span class="av">${esc(ini(a.nome))}</span><span class="sp"><b>${esc(a.nome)}</b><span class="mut">Sem vir desde ${s.last?fmtD(s.last):'o início'}</span></span><a class="btn sm" target="_blank" rel="noopener" href="${wa(a,`Oi ${first(a.nome)}! Senti sua falta nas aulas. Tá tudo bem? Bora voltar pra quadra essa semana?`)}">Chamar</a></div>`).join('')}
   ${pac.map(a=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0"><span class="av">${esc(ini(a.nome))}</span><span class="sp"><b>${esc(a.nome)}</b><span class="mut">Pacote acabando: ${a.creditos} crédito(s)</span></span><button class="btn sm" data-a="renovar" data-id="${a.id}">+ Pacote</button></div>`).join('')}
   ${!sum.length&&!pac.length?'<p class="mut">Tudo certo por aqui.</p>':''}</div>
+  ${(()=>{const rs=(S.relatos||[]).filter(r=>r.data>=addD(TODAY,-120));if(!rs.length)return '';const mel=FUND2.map(f=>[f,rs.filter(r=>r.notas[f]==='melhorar').length]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]),bem=FUND2.map(f=>[f,rs.filter(r=>r.notas[f]==='bem').length]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]);
+    return `<div class="card"><h3 style="font-size:22px">O que a turma sente nos torneios</h3><p class="mut" style="margin:2px 0 6px">${rs.length} relato${rs.length>1?'s':''} nos últimos 4 meses. Use para escolher o tema dos treinos.</p>${mel.length?`<b>Precisa melhorar</b>${bars(mel,Math.max(...mel.map(x=>x[1])),' aluno(s)')}`:''}${bem.length?`<b style="display:block;margin-top:12px">Está indo bem</b>${bars(bem,Math.max(...bem.map(x=>x[1])),' aluno(s)')}`:''}</div>`})()}
   <div class="card"><h3 style="font-size:22px">Frequência por turma no mês</h3>${bars(tf,100,'%')}</div>
   <div class="card"><h3 style="font-size:22px">Alunos por forma de cobrança</h3>${bars(tipos,at.length)}</div>
   ${(()=>{const mm=TODAY.slice(5,7),an=at.filter(a=>a.nasc&&a.nasc.slice(5,7)===mm).sort((x,y)=>x.nasc.slice(8).localeCompare(y.nasc.slice(8)));return `<div class="card"><h3 style="font-size:22px">Aniversariantes do mês</h3>${an.map(a=>`<div class="row" style="padding:6px 0"><b style="width:3em">${a.nasc.slice(8)}/${mm}</b><span class="sp">${esc(a.nome)} <span class="mut">${idade(a)+(a.nasc.slice(5)>TODAY.slice(5)?1:0)} anos</span></span><a class="btn sm" target="_blank" rel="noopener" href="${wa(a,`Parabéns, ${first(a.nome)}! Muita saúde, alegria e muitos pontos na quadra. Feliz aniversário! 🎾🎉`)}">Parabéns</a></div>`).join('')||'<p class="mut">Ninguém faz aniversário este mês.</p>'}</div>`})()}
@@ -200,8 +231,9 @@ function gam(a){
   const prevM=addM(mesOf(TODAY),-1),pm=stats(a.id,prevM);
   let streak=0;for(let w=0;w<20;w++){const end=addD(TODAY,-7*w),ini2=addD(end,-6);let ok=false;for(const k in S.att){const d=k.slice(0,10);if(d>=ini2&&d<=end&&S.att[k][a.id]===1){ok=true;break}}if(ok)streak++;else if(w>0)break}
   const cq=S.conq.filter(c=>c.sid===a.id&&c.status!=='pendente');
-  const M=[['Primeira aula',s.p>=1],['10 aulas',s.p>=10],['25 aulas',s.p>=25],['Mês perfeito',pm.p>=4&&pm.f===0],['Madrugador',cedo>=5],['Em chamas',streak>=4],['Competidor',cq.length>0],['Pódio',cq.some(c=>rank(c.col)<=3)]];
-  const xp=s.p*10+M.filter(m=>m[1]).length*50+cq.reduce((x,c)=>x+(XPC[c.col]||30),0);
+  const nRel=(S.relatos||[]).filter(r=>r.sid===a.id).length;
+  const M=[['Primeira aula',s.p>=1],['10 aulas',s.p>=10],['25 aulas',s.p>=25],['Mês perfeito',pm.p>=4&&pm.f===0],['Madrugador',cedo>=5],['Em chamas',streak>=4],['Competidor',cq.length>0],['Pódio',cq.some(c=>rank(c.col)<=3)],['Autoavaliação',nRel>=3]];
+  const xp=s.p*10+M.filter(m=>m[1]).length*50+cq.reduce((x,c)=>x+(XPC[c.col]||30),0)+nRel*40;
   const lv=xp<200?['Bronze',200]:xp<400?['Prata',400]:xp<700?['Ouro',700]:['Diamante',xp];
   return{s,M,xp,lv,streak};
 }
@@ -214,6 +246,7 @@ function vAluno(){
     const c=cobr(a,mesOf(TODAY));
     body=`<div class="card hero"><div class="row"><div><div class="mut">Olá,</div><h2 style="font-size:36px">${esc(first(a.nome))}</h2><div class="mut">${esc(a.nivel)} · ${g.s.freq}% de frequência</div></div><span class="sp"></span><div style="text-align:right"><div class="big">${g.xp}</div><div class="mut">XP · nível ${g.lv[0]}</div></div></div></div>
     ${(()=>{const r=pendRep(a.id);return r.length?`<div class="card"><h3 style="font-size:22px">Reposições disponíveis: ${r.length}</h3>${r.map(k=>`<div class="row" style="padding:6px 0"><span class="sp">Aula de ${fmtD(k.slice(0,10))}${S.sess[k]==='cancelada'?` <span class="mut">(cancelada${motivoOf(k)?': '+esc(motivoOf(k).toLowerCase()):''})</span>`:''}<br><span class="mut">Repor até ${fmtD(addD(k.slice(0,10),30))}</span></span><button class="btn sm pri" data-a="marcarep" data-k="${k}">Marcar reposição</button></div>`).join('')}<p class="mut" style="margin:6px 0 0">Escolha uma aula com vaga nos próximos 14 dias.</p></div>`:''})()}
+    ${(()=>{const f=S.conq.filter(c=>c.sid===a.id&&c.data>=addD(TODAY,-30)&&!(S.relatos||[]).some(r=>r.conq===c.id));return f.map(c=>`<div class="card" style="border:2px solid var(--sea)"><h3 style="font-size:22px">Como foi o ${esc(c.camp)}?</h3><p style="margin:6px 0 10px">Conte em 30 segundos o que funcionou e o que travou. O professor responde com um plano de treino para você. Vale 40 pontos.</p><button class="btn pri" data-a="relato" data-c="${c.id}">Contar como foi</button></div>`).join('')})()}
     <div class="card"><h3 style="font-size:22px">Próximas aulas</h3><div class="list">${prox.slice(0,6).map(({d,t,rep})=>{const k=d+'|'+t.id,v=(S.att[k]||{})[a.id],canc=S.sess[k]==='cancelada';return `<div class="it" style="display:flex"><span class="sp"><b>${fmtD(d)} · ${t.hora}${rep?' <span class="chip ok">Reposição</span>':''}</b><span class="mut">${esc(t.nivel)} · ${esc(t.quadra||'')}${canc&&motivoOf(k)?' · '+esc(motivoOf(k)):''}</span></span>${canc?'<span class="chip bad">Cancelada</span>':v===3?`<button class="btn sm" data-a="desmarcarep" data-k="${k}">Desmarcar</button>`:v===2?`<button class="btn sm" data-a="aviso" data-k="${k}">Desfazer aviso</button>`:v===1?'<span class="chip ok">Presente</span>':`<button class="btn sm warn" data-a="aviso" data-k="${k}">Não vou</button>`}</div>`}).join('')||'<p class="mut">Nenhuma aula marcada.</p>'}</div></div>
     <div class="card"><div class="row"><h3 style="font-size:22px">Pagamento de ${fmtM(mesOf(TODAY)).toLowerCase()}</h3><span class="sp"></span>${CH[c.st]}</div>
     <p class="mut" style="margin:6px 0">${esc(plano(a))}${c.falta?` · em aberto ${brl(c.falta)}`:''}</p>
@@ -226,12 +259,13 @@ function vAluno(){
     body=l?`<div class="card"><h2 style="font-size:28px">Avaliação de ${fmtD(l.data)}</h2>${FUND.map(f=>{const d=pr?l.notas[f]-pr.notas[f]:0;return `<div style="margin:10px 0"><div class="row"><span>${f}</span><span class="sp"></span>${d>0?`<span class="chip ok">+${d}</span>`:''}<b>${l.notas[f]}/5</b></div><div class="bar"><i style="width:${l.notas[f]*20}%"></i></div></div>`}).join('')}
     ${l.com?`<p style="margin:12px 0 0"><b>Recado do professor:</b> ${esc(l.com)}</p>`:''}</div>
     ${ev.slice(0,-1).reverse().map(e=>`<div class="card"><b>${fmtD(e.data)}</b><div class="mut">${FUND.map(f=>`${f} ${e.notas[f]}`).join(' · ')}</div>${e.com?`<p style="margin:6px 0 0">${esc(e.com)}</p>`:''}</div>`).join('')}`:'<div class="card"><p class="mut">Seu professor ainda não registrou uma avaliação.</p></div>';
+    body+=sentiChart(a.id,l);
     body+=`<div class="kpis"><div class="card"><div class="big">${g.s.p}</div><div class="mut">aulas presentes</div></div><div class="card"><div class="big">${stats(a.id,mesOf(TODAY)).p}</div><div class="mut">aulas neste mês</div></div><div class="card"><div class="big">${g.s.freq}%</div><div class="mut">frequência</div></div></div>`;
   }else{
     const nxt=g.lv[1],pct=Math.min(100,Math.round(100*g.xp/nxt));
     const viz=(S.rank[a.id]||[]).map(r=>({o:{id:r.aluno_id,nome:r.nome},p:r.presentes,n:r.total,fr:r.total>=2?Math.round(100*r.presentes/r.total):-1})).sort((x,y)=>y.fr-x.fr||y.p-x.p);
     const pos=viz.findIndex(x=>x.o.id===a.id)+1;
-    const cor=['#c98b4b','#c98b4b','#9aa6ad','#e2b33c','#3f9fd6','#d9481f','#1b7a45','#e2b33c'];
+    const cor=['#c98b4b','#c98b4b','#9aa6ad','#e2b33c','#3f9fd6','#d9481f','#1b7a45','#e2b33c','#13a6b8'];
     const meus=S.conq.filter(c=>c.sid===a.id).sort((x,y)=>y.data.localeCompare(x.data)),ok=meus.filter(c=>c.status!=='pendente');
     const nT=ok.filter(c=>rank(c.col)===1).length,nV=ok.filter(c=>rank(c.col)===2).length,nP=ok.filter(c=>rank(c.col)===3).length;
     const resumo=ok.length?`Participou de ${ok.length} campeonato${ok.length>1?'s':''}`+[[nT,'título','títulos'],[nV,'vice','vices'],[nP,'3º lugar','3º lugares']].filter(x=>x[0]).map(x=>`, ${x[0]} ${x[0]>1?x[2]:x[1]}`).join('').replace(/, ([^,]*)$/,' e $1'):'Ainda sem campeonatos registrados';
@@ -242,9 +276,10 @@ function vAluno(){
     <div class="row" style="margin-top:14px"><div><div class="mut">Nível</div><div class="big" style="font-size:34px">${g.lv[0]}</div></div><span class="sp"></span><div style="text-align:right"><div class="big" style="font-size:34px">${g.xp} XP</div><div class="mut">${g.streak} semana(s) seguidas</div></div></div><div class="bar" style="margin-top:8px;background:#ffffff33"><i style="width:${pct}%;background:var(--ball)"></i></div><div class="mut" style="margin-top:4px">${g.lv[0]==='Diamante'?'Nível máximo':`${nxt-g.xp} XP para o próximo nível`} · 10 XP por aula, 50 por medalha</div></div>
     <div class="card"><h3 style="font-size:22px">Meus campeonatos</h3><p style="margin:4px 0 10px;font-weight:600">${resumo}</p>
     <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px">${ok.length}</div><div class="mut">disputados</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#c99a12">${nT}</div><div class="mut">títulos</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#8a98a3">${nV}</div><div class="mut">vices</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#b0743a">${nP}</div><div class="mut">3º lugar</div></div></div>
-    <div class="list">${meus.map(c=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:6px 8px"><span class="sp" style="flex:1 1 100%"><b>${esc(c.camp)}</b><span class="mut">${fmtD(c.data)}${c.cat?' · '+esc(c.cat):''}${c.dupla?' · com '+esc(c.dupla):''}</span></span><span class="chip ${rank(c.col)<=3?'ok':''}">${esc(c.col)}</span>${c.status==='pendente'?'<span class="chip mid">Aguardando professor</span>':`<button class="btn sm" data-a="verarte" data-id="${c.id}">Arte</button>`}</div>`).join('')}</div>
+    <div class="list">${meus.map(c=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:6px 8px"><span class="sp" style="flex:1 1 100%"><b>${esc(c.camp)}</b><span class="mut">${fmtD(c.data)}${c.cat?' · '+esc(c.cat):''}${c.dupla?' · com '+esc(c.dupla):''}</span></span><span class="chip ${rank(c.col)<=3?'ok':''}">${esc(c.col)}</span>${c.status==='pendente'?'<span class="chip mid">Aguardando professor</span>':`<button class="btn sm" data-a="verarte" data-id="${c.id}">Arte</button>`}${(S.relatos||[]).some(r=>r.conq===c.id)?'<span class="chip ok">Relato enviado</span>':`<button class="btn sm pri" data-a="relato" data-c="${c.id}">Contar como foi</button>`}</div>`).join('')}</div>
+    ${(()=>{const rs=(S.relatos||[]).filter(r=>r.sid===a.id);return rs.length?`<h3 style="font-size:20px;margin:16px 0 6px">Meus relatos e planos</h3>${rs.map(r=>relatoCard(r,false)).join('')}`:''})()}
     <button class="btn pri" data-a="novapart" style="width:100%;margin-top:10px">+ Registrar participação em campeonato</button>
-    <p class="mut" style="margin:6px 0 0">Pontos: campeão 150, vice 100, 3º lugar 75, semifinal 50, quartas 40, oitavas 35, participação 30. Valem depois que o professor confirmar.</p></div>
+    <p class="mut" style="margin:6px 0 0">Pontos: campeão 150, vice 100, 3º lugar 75, semifinal 50, quartas 40, oitavas 35, participação 30. Valem depois que o professor confirmar. Cada relato de torneio vale mais 40.</p></div>
     <div class="card"><h3 style="font-size:22px;margin-bottom:10px">Medalhas</h3><div class="medals">${g.M.map(([n,ok],i)=>`<div class="medal ${ok?'':'off'}"><svg viewBox="0 0 48 48"><path d="M16 2h6l4 12h-6zM32 2h-6l-4 12h6z" fill="var(--sea)"/><circle cx="24" cy="30" r="14" fill="${cor[i]}"/><circle cx="24" cy="30" r="9" fill="none" stroke="#fff8" stroke-width="2"/></svg>${n}</div>`).join('')}</div></div>
     <div class="card"><h3 style="font-size:22px">Ranking ${menor(a)?'kids ':''}da turma no mês</h3><p class="mut" style="margin:2px 0 8px">Pela porcentagem de presença nas aulas marcadas, então vale igual para quem faz 1 ou 2 vezes por semana. Faltas avisadas e repostas não contam. ${pos?`Você está em ${pos}º.`:''}</p>${viz.slice(0,8).map((x,i)=>`<div class="row" style="padding:6px 0;${x.o.id===a.id?'font-weight:700;color:var(--sea)':''}"><span style="width:2em">${i+1}º</span><span class="sp">${esc(first(x.o.nome))} ${esc(x.o.nome.split(' ').slice(-1)[0][0])}.</span><b>${x.fr<0?'—':x.fr+'%'}</b><span class="mut" style="width:5.5em;text-align:right">${x.p} de ${x.n} aulas</span></div>`).join('')}</div>
     <div class="card"><h3 style="font-size:22px;margin-bottom:10px">Mural de conquistas da turma</h3><div class="cqs">${mural.map(cqCard).join('')}</div></div>`;
@@ -370,7 +405,9 @@ function campList(prof){
   return (fut.map(one).join('')||'<p class="mut">Nenhum campeonato marcado por enquanto.</p>')+(prof&&pas.length?`<details style="margin-top:10px"><summary class="mut">Já aconteceram (${pas.length})</summary>${pas.map(one).join('')}</details>`:'');
 }
 function vEventos(){
-  const seg=`<div class="seg"><button data-a="evtab" data-v="conq" class="${evTab==='conq'?'on':''}">Conquistas</button><button data-a="evtab" data-v="camps" class="${evTab==='camps'?'on':''}">Próximos campeonatos</button></div>`;
+  const semResp=(S.relatos||[]).filter(r=>!r.resposta).length;
+  const seg=`<div class="seg"><button data-a="evtab" data-v="conq" class="${evTab==='conq'?'on':''}">Conquistas</button><button data-a="evtab" data-v="rel" class="${evTab==='rel'?'on':''}">Relatos${semResp?` (${semResp})`:''}</button><button data-a="evtab" data-v="camps" class="${evTab==='camps'?'on':''}">Campeonatos</button></div>`;
+  if(evTab==='rel'){const rs=(S.relatos||[]).slice().sort((x,y)=>(!!x.resposta-!!y.resposta)||y.data.localeCompare(x.data));return seg+`<h2 style="font-size:28px;margin-bottom:6px">Relatos de torneio</h2><p class="mut" style="margin:0 0 12px">O que os alunos sentiram em cada campeonato. Responda com um plano curto: eles veem na hora.</p>${rs.map(r=>relatoCard(r,true)).join('')||'<p class="mut">Nenhum relato ainda. Os alunos são convidados a contar como foi assim que registram um campeonato.</p>'}`}
   if(evTab==='camps')return seg+`<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Campeonatos e cupons</h2><span class="sp"></span><button class="btn pri" data-a="newcamp">+ Campeonato</button></div><div class="card">${campList(true)}</div><p class="mut">Os alunos veem os campeonatos futuros e os cupons na tela inicial deles.</p>`;
   const pend=S.conq.filter(c=>c.status==='pendente'),l=S.conq.filter(c=>c.status!=='pendente').sort((a,b)=>b.data.localeCompare(a.data));
   return seg+`${pend.length?`<div class="card" style="border:2px solid var(--coral)"><h3 style="font-size:22px">Resultados enviados pelos alunos: ${pend.length}</h3><div class="list">${pend.map(c=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:8px"><span class="sp" style="flex:1 1 100%"><b>${esc(c.nome)} · ${esc(c.col)}</b><span class="mut">${esc(c.camp)} · ${fmtD(c.data)}${c.cat?' · '+esc(c.cat):''}${c.dupla?' · com '+esc(c.dupla):''}</span></span><button class="btn sm pri" data-a="confconq" data-id="${c.id}">Confirmar</button><button class="btn sm" data-a="editconq" data-id="${c.id}">Editar</button><button class="btn sm warn" data-a="delconq" data-id="${c.id}">Recusar</button></div>`).join('')}</div></div>`:''}<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Conquistas dos alunos</h2><span class="sp"></span><button class="btn pri" data-a="newconq">+ Registrar conquista</button></div>
@@ -481,7 +518,7 @@ async function upload(bucket,path,dataUrl){const blob=dataUrlBlob(dataUrl);await
 /* ---------- carregar dados ---------- */
 async function reload(){
   const since=addD(TODAY,-200),adm=me.is_admin;
-  const [turmas,alunos,sess,pres,pays,avs,conq,camps,cfg,profs]=await Promise.all([
+  const [turmas,alunos,sess,pres,pays,avs,conq,camps,cfg,profs,rels]=await Promise.all([
     all(()=>sb.from('turmas').select('*').order('hora')),
     all(()=>sb.from('alunos').select('*').order('nome')),
     all(()=>sb.from('sessoes').select('*').gte('data',since)),
@@ -491,7 +528,8 @@ async function reload(){
     all(()=>sb.from('conquistas').select('*').order('data',{ascending:false})),
     all(()=>sb.from('campeonatos').select('*').order('data')),
     sb.from('config').select('*').eq('id',1).maybeSingle().then(r=>r.data||{}),
-    adm?all(()=>sb.from('profiles').select('*')):Promise.resolve([me])]);
+    adm?all(()=>sb.from('profiles').select('*')):Promise.resolve([me]),
+    all(()=>sb.from('relatos').select('*').order('data',{ascending:false})).catch(()=>[])]);
   S={turmas:turmas.map(t=>({...t,dias:t.dias||[],vagas:+t.vagas})),
     alunos:alunos.map(r=>({...r,turmas:r.turmas||[],valor:+r.valor,desc:+r.descp||0,aulasPacote:r.aulas_pacote,creditos:+r.creditos||0,ativo:r.status==='ativo',foto:r.foto_path,
       precos:(r.precos&&r.precos.length?r.precos:[{desde:'2000-01',valor:+r.valor}]).map(x=>({desde:x.desde,valor:+x.valor}))})),
@@ -501,6 +539,7 @@ async function reload(){
     camps:camps.map(k=>({...k,local:k.local||'',link:k.link||'',cupom:k.cupom||'',desconto:k.desconto||'',obs:k.obs||''})),
     cfg:{prof:cfg.prof||'Bruno',pix:cfg.pix||''},profs:{},rank:{}};
   profs.forEach(p=>S.profs[p.id]=p);
+  S.relatos=rels.map(r=>({id:r.id,sid:r.aluno_id,conq:r.conquista_id,camp:r.camp||'',data:r.data,notas:r.notas||{},funcionou:r.funcionou||'',travou:r.travou||'',conf:r.confianca,resposta:r.resposta||''}));
   S.sessInfo={};sess.forEach(r=>{const k=r.data+'|'+r.turma_id;S.sess[k]=r.status;S.sessInfo[k]={motivo:r.motivo||'',repoe:r.repoe!==false}});
   pres.forEach(r=>{const k=r.data+'|'+r.turma_id;(S.att[k]=S.att[k]||{})[r.aluno_id]=r.status;if(r.rep_de)S.rep[k+'|'+r.aluno_id]=r.rep_de});
   avs.forEach(e=>(S.evals[e.aluno_id]=S.evals[e.aluno_id]||[]).push({data:e.data,notas:e.notas||{},com:e.comentario||''}));
@@ -685,6 +724,7 @@ document.addEventListener('click',async e=>{
     case'ativo':a.status=a.ativo?'inativo':'ativo';a.ativo=!a.ativo;close();render();await run(sb.from('alunos').update({status:a.status}).eq('id',a.id));break;
     case'recusar':if(b.dataset.ok){close();S.alunos=S.alunos.filter(x=>x.id!==a.id);render();await run(sb.from('alunos').delete().eq('id',a.id));if(a.foto)sb.storage.from('fotos').remove([a.foto]);toast('Cadastro recusado e apagado.',1)}else{b.dataset.ok=1;b.textContent='Toque de novo para recusar e apagar'}break;
     case'editperfil':modal(fMeuPerfil(A(ses.id)));break;
+    case'relato':{const c=S.conq.find(q=>q.id===d.c);modal(fRelato(A(ses.id),c))}break;
     case'novapart':modal(fPart(A(ses.id)));break;
     case'confconq':{const c=S.conq.find(q=>q.id===d.id);c.status='ok';render();await run(sb.from('conquistas').update({status:'ok'}).eq('id',c.id));toast('Resultado confirmado! Já vale pontos para o aluno.',1)}break;
     case'delpart':if(b.dataset.ok){const c=S.conq.find(q=>q.id===d.id);S.conq=S.conq.filter(q=>q!==c);close();render();await run(sb.from('conquistas').delete().eq('id',c.id))}else{b.dataset.ok=1;b.textContent='Toque de novo para apagar'}break;
@@ -843,7 +883,18 @@ document.addEventListener('submit',async e=>{
     const a=A(f.dataset.id);if(!v('xn')){$('#qerr').textContent='Informe o campeonato.';return}
     lock(true);const c={id:uid(),status:'pendente',sid:a.id,nome:a.nome,col:v('xc'),camp:v('xn'),cat:v('xk'),data:v('xd')||TODAY,dupla:v('xp'),foto:null,modelo:0,legenda:''};
     if(pendFoto){try{c.foto=await upload('fotos',`perfil/${a.id}/conq-${Date.now()}.jpg`,pendFoto)}catch(x){}}
-    await run(sb.from('conquistas').insert({...conqRow(c),status:'pendente'}),'Não deu para enviar agora. Tente de novo.');S.conq.unshift(c);close();render();toast('Enviado! O professor vai confirmar.',1);
+    await run(sb.from('conquistas').insert({...conqRow(c),status:'pendente'}),'Não deu para enviar agora. Tente de novo.');S.conq.unshift(c);render();modal(fRelato(a,c));toast('Enviado! Agora conte como foi o seu jogo.',1);
+  }else if(f.id==='frelato'){
+    const a=A(f.dataset.id),c=S.conq.find(q=>q.id===f.dataset.c),notas={};FUND2.forEach((x,i)=>{const r=f.querySelector(`[name=f${i}]:checked`);if(r)notas[x]=r.value});
+    const cf=f.querySelector('[name=cf]:checked');
+    if(Object.keys(notas).length<3&&!v('rf')&&!v('rt')){$('#rerr').textContent='Marque pelo menos 3 fundamentos ou escreva o que funcionou ou travou.';return}
+    lock(true);const r={id:uid(),sid:a.id,conq:c?c.id:null,camp:c?c.camp:'',data:c?c.data:TODAY,notas,funcionou:v('rf'),travou:v('rt'),conf:cf?+cf.value:null,resposta:''};
+    await run(sb.from('relatos').insert({id:r.id,aluno_id:a.id,conquista_id:r.conq,camp:r.camp||null,data:r.data,notas,funcionou:r.funcionou||null,travou:r.travou||null,confianca:r.conf}),'Não deu para enviar o relato agora. Tente de novo.');
+    (S.relatos=S.relatos||[]).unshift(r);close();render();toast('Relato enviado! +40 pontos. O professor vai responder com um plano.',1);
+  }else if(f.classList.contains('fresp')){
+    const r=S.relatos.find(x=>x.id===f.dataset.id),txt=(f.querySelector('textarea').value||'').trim();if(!txt)return;
+    lock(true);await run(sb.from('relatos').update({resposta:txt,resposta_em:new Date().toISOString()}).eq('id',r.id));r.resposta=txt;
+    if($('#modal').classList.contains('on')&&$('#faluno'))modal(fAluno(A(r.sid)));render();toast('Plano enviado! O aluno já vê.',1);
   }else if(f.id==='fcfg'){
     lock(true);const row={prof:v('cp')||'Bruno',pix:v('cx')};await run(sb.from('config').update(row).eq('id',1));Object.assign(S.cfg,row);close();render();toast('Salvo.',1);
   }
