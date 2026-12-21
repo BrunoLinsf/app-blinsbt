@@ -670,7 +670,9 @@ function fPart(a){pendFoto=undefined;
   <button class="btn pri" style="width:100%;margin-top:16px">Enviar para o professor</button></form>`}
 
 /* =================== RENDER =================== */
+let PUB=false;
 function render(){
+  if(PUB)return;
   let h;
   if(!me)h=vAuth();
   else if(me.is_admin){const V={hoje:vHoje,alunos:vAlunos,pag:vPag,agenda:vAgenda,eventos:vEventos,painel:vPainel};h=shell('B Lins BT',`Aulas de beach tennis · Professor ${S.cfg.prof}`,(V[view]||vHoje)(),[['hoje','Presença','hoje'],['alunos','Alunos','alunos'],['pag','Pagamentos','pag'],['agenda','Agenda','agenda'],['eventos','Eventos','medal'],['painel','Painel','painel']],view)}
@@ -919,6 +921,7 @@ document.addEventListener('submit',async e=>{
 
 /* =================== AGENDA PÚBLICA =================== */
 async function agendaPublica(){
+  PUB=true;
   $('#app').innerHTML=`<header><div class="in">${ball(64)}<div><h1>B Lins BT</h1><p>Agenda de horários · beach tennis</p></div></div></header><main><p class="mut">Carregando horários…</p></main>`;
   const{data,error}=await sb.rpc('agenda_publica');
   if(error||!data){$('main').innerHTML='<div class="card"><p>Não consegui carregar a agenda agora. Tente de novo em instantes.</p></div>';return}
