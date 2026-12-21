@@ -590,6 +590,7 @@ function vAuth(){
   const cad=authMode==='cad';
   return `<header><div class="in">${ball(64)}<div><h1>B Lins BT</h1><p>Aulas de beach tennis</p></div></div></header>
   <main class="login">
+  <a href="./?agenda" class="card agbtn"><span class="agic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span><span class="sp"><b>Ver agenda de horários</b><span>Ainda não é aluno? Veja os horários com vaga e marque uma aula experimental.</span></span><span class="agar">›</span></a>
   <div class="who"><button data-a="authmode" data-v="login" class="${!cad?'on':''}">Entrar</button><button data-a="authmode" data-v="cad" class="${cad?'on':''}">Criar conta</button></div>
   <form class="card" id="fauth">
   ${cad?`<p class="mut" style="margin:0 0 4px">Crie a conta com os dados de quem vai pagar. Se for para seu filho, depois você cadastra ele aqui dentro.</p>
