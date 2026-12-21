@@ -38,9 +38,12 @@ const CH={pago:'<span class="chip ok">Pago</span>',pendente:'<span class="chip m
 function valorEm(a,m){const ps=(a.precos||[]).filter(x=>x.desde<=m).sort((x,y)=>x.desde.localeCompare(y.desde));const b=ps.length?ps[ps.length-1].valor:a.valor;return Math.round(b*(1-(a.desc||0)/100))}
 const idade=a=>{if(!a.nasc)return 99;const d=pd(a.nasc),t=pd(TODAY);let n=t.getFullYear()-d.getFullYear();if(t.getMonth()<d.getMonth()||(t.getMonth()===d.getMonth()&&t.getDate()<d.getDate()))n--;return n};
 const menor=a=>idade(a)<18;
-function pendRep(sid,ate=TODAY){const usados=repostas(),out=[];for(const k in S.att){const d=k.slice(0,10);if(S.att[k][sid]!==2&&!(S.sess[k]==='cancelada'&&A(sid)&&A(sid).turmas.includes(k.slice(11))))continue;if(d>=ate||d<addD(ate,-30))continue;if(usados.has(k+'|'+sid))continue;out.push(k)}
-  for(const k in S.sess){if(S.sess[k]!=='cancelada'||out.includes(k))continue;const d=k.slice(0,10),a=A(sid);if(a&&a.turmas.includes(k.slice(11))&&d<ate&&d>=addD(ate,-30)&&!usados.has(k+'|'+sid))out.push(k)}
+function pendRep(sid,ate=TODAY){const usados=repostas(),out=[],a=A(sid);
+  for(const k in S.att){const d=k.slice(0,10);if(S.att[k][sid]!==2||S.sess[k]==='cancelada')continue;if(d>=ate||d<addD(ate,-30))continue;if(usados.has(k+'|'+sid))continue;out.push(k)}
+  for(const k in S.sess){if(S.sess[k]!=='cancelada'||out.includes(k)||!a)continue;const inf=(S.sessInfo||{})[k]||{};if(inf.repoe===false)continue;const d=k.slice(0,10);if(a.turmas.includes(k.slice(11))&&d>=addD(ate,-30)&&!usados.has(k+'|'+sid))out.push(k)}
   return out.sort()}
+const motivoOf=k=>((S.sessInfo||{})[k]||{}).motivo||'';
+const repMarcadas=sid=>Object.keys(S.att).filter(k=>S.att[k][sid]===3&&k.slice(0,10)>=TODAY).sort();
 const plano=a=>{const v=valorEm(a,mesOf(TODAY)),ds=a.desc?` (−${a.desc}%)`:'';return a.tipo==='mensal'?`Mensal ${brl(v)}${ds} · vence dia ${a.venc}`:a.tipo==='pacote'?`Pacote ${a.aulasPacote} aulas ${brl(v)}${ds} · ${a.creditos} créditos`:`Avulsa ${brl(v)}/aula${ds}`};
 const telOf=a=>{const t=(a.tel||(S.profs[a.conta_id]||{}).tel||'').replace(/\D/g,'');return t.length<=11?'55'+t:t};
 const wa=(a,msg)=>`https://wa.me/${telOf(a)}?text=${encodeURIComponent(msg)}`;
@@ -71,11 +74,11 @@ function vHoje(){
     const pres=ids.filter(i=>rec[i]===1).length;
     const outros=S.alunos.filter(a=>a.ativo&&!ids.includes(a.id)).sort((a,b)=>a.nome.localeCompare(b.nome));
     const comRep=outros.map(a=>({a,r:pendRep(a.id,day)})).filter(x=>x.r.length),semRep=outros.filter(a=>!comRep.some(x=>x.a===a));
-    return `<section class="card turma"><div class="row"><div><h2>${t.hora} · ${esc(t.nivel)}</h2><div class="mut">${esc(t.quadra)} · ${ids.length}/${t.vagas} alunos</div></div><span class="sp"></span>${canc?'<span class="chip bad">Cancelada</span>':`<span class="big" style="font-size:32px">${pres}<span class="mut" style="font-size:18px"> presentes</span></span>`}</div>
-    ${canc?'':`<div class="ppl">${ids.map(i=>{const a=A(i),v=rec[i];return `<button class="p s${v??'x'}" data-a="mark" data-k="${k}" data-s="${i}">${esc(a.nome)}<small>${S.rep[k+'|'+i]?`Repondo ${fmtD(S.rep[k+'|'+i].slice(0,10))}`:v===1?'Presente':v===0?'Faltou':v===2?'Avisou que falta':a.turmas.includes(t.id)?'Toque para marcar':'Aula extra'}</small></button>`}).join('')}</div>
+    return `<section class="card turma"><div class="row"><div><h2>${t.hora} · ${esc(t.nivel)}</h2><div class="mut">${esc(t.quadra)} · ${ids.length}/${t.vagas} alunos</div></div><span class="sp"></span>${canc?`<span class="chip bad">Cancelada${motivoOf(k)?' · '+esc(motivoOf(k)):''}</span>`:`<span class="big" style="font-size:32px">${pres}<span class="mut" style="font-size:18px"> presentes</span></span>`}</div>
+    ${canc?'':`<div class="ppl">${ids.map(i=>{const a=A(i),v=rec[i];return `<button class="p s${v??'x'}" data-a="mark" data-k="${k}" data-s="${i}">${esc(a.nome)}<small>${S.rep[k+'|'+i]?`Repondo ${fmtD(S.rep[k+'|'+i].slice(0,10))}`:v===3?'Reposição marcada':v===1?'Presente':v===0?'Faltou':v===2?'Avisou que falta':a.turmas.includes(t.id)?'Toque para marcar':'Aula extra'}</small></button>`}).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn sm pri" data-a="allpres" data-k="${k}">Todos presentes</button><span class="mut">Depois toque só em quem faltou.</span></div>`}
     <div class="row" style="margin-top:12px">${canc?'':`<select data-a="addsess" data-k="${k}" aria-label="Adicionar aluno nesta aula" style="flex:1;min-width:180px"><option value="">+ Colocar aluno de reposição ou extra…</option>${comRep.length?`<optgroup label="Com reposição pendente">${comRep.map(({a,r})=>`<option value="${a.id}">${esc(a.nome)} — repõe ${fmtD(r[0].slice(0,10))}</option>`).join('')}</optgroup>`:''}<optgroup label="Outros alunos (aula extra)">${semRep.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join('')}</optgroup></select>`}
-    <button class="btn sm ${canc?'':'warn'}" data-a="cancel" data-k="${k}">${canc?'Desfazer cancelamento':'Cancelar aula (chuva)'}</button></div></section>`;
+    <button class="btn sm ${canc?'':'warn'}" data-a="${canc?'descancel':'cancel'}" data-k="${k}">${canc?'Desfazer cancelamento':'Cancelar aula'}</button></div></section>`;
   }).join('');
   return `<div class="daynav"><button class="btn" data-a="day" data-n="-1" aria-label="Dia anterior">‹</button><h2>${day===TODAY?'Hoje · ':''}${fmtD(day)}</h2><button class="btn" data-a="day" data-n="1" aria-label="Próximo dia">›</button></div>
   ${day!==TODAY?'<p style="text-align:center;margin-top:-6px"><button class="btn sm" data-a="day" data-n="0">Voltar para hoje</button></p>':''}
@@ -207,10 +210,11 @@ function vAluno(){
   let body='';
   if(aview==='inicio'){
     const prox=[];for(let i=0;i<21&&prox.length<4;i++){const d=addD(TODAY,i);for(const t of turmasDia(d))if(a.turmas.includes(t.id))prox.push({d,t})}
+    repMarcadas(a.id).forEach(k=>{const t=T(k.slice(11));if(t)prox.push({d:k.slice(0,10),t,rep:1})});prox.sort((x,y)=>(x.d+x.t.hora).localeCompare(y.d+y.t.hora));
     const c=cobr(a,mesOf(TODAY));
     body=`<div class="card hero"><div class="row"><div><div class="mut">Olá,</div><h2 style="font-size:36px">${esc(first(a.nome))}</h2><div class="mut">${esc(a.nivel)} · ${g.s.freq}% de frequência</div></div><span class="sp"></span><div style="text-align:right"><div class="big">${g.xp}</div><div class="mut">XP · nível ${g.lv[0]}</div></div></div></div>
-    ${(()=>{const r=pendRep(a.id);return r.length?`<div class="card"><h3 style="font-size:22px">Reposições disponíveis: ${r.length}</h3>${r.map(k=>`<p style="margin:6px 0">Aula de ${fmtD(k.slice(0,10))} · repor até ${fmtD(addD(k.slice(0,10),30))}</p>`).join('')}<p class="mut" style="margin:6px 0 0">Combine com o professor uma turma com vaga para repor.</p></div>`:''})()}
-    <div class="card"><h3 style="font-size:22px">Próximas aulas</h3><div class="list">${prox.map(({d,t})=>{const k=d+'|'+t.id,v=(S.att[k]||{})[a.id],canc=S.sess[k]==='cancelada';return `<div class="it" style="display:flex"><span class="sp"><b>${fmtD(d)} · ${t.hora}</b><span class="mut">${esc(t.nivel)} · ${esc(t.quadra)}</span></span>${canc?'<span class="chip bad">Cancelada</span>':v===2?`<button class="btn sm" data-a="aviso" data-k="${k}">Desfazer aviso</button>`:v===1?'<span class="chip ok">Presente</span>':`<button class="btn sm warn" data-a="aviso" data-k="${k}">Não vou</button>`}</div>`}).join('')||'<p class="mut">Nenhuma aula marcada.</p>'}</div></div>
+    ${(()=>{const r=pendRep(a.id);return r.length?`<div class="card"><h3 style="font-size:22px">Reposições disponíveis: ${r.length}</h3>${r.map(k=>`<div class="row" style="padding:6px 0"><span class="sp">Aula de ${fmtD(k.slice(0,10))}${S.sess[k]==='cancelada'?` <span class="mut">(cancelada${motivoOf(k)?': '+esc(motivoOf(k).toLowerCase()):''})</span>`:''}<br><span class="mut">Repor até ${fmtD(addD(k.slice(0,10),30))}</span></span><button class="btn sm pri" data-a="marcarep" data-k="${k}">Marcar reposição</button></div>`).join('')}<p class="mut" style="margin:6px 0 0">Escolha uma aula com vaga nos próximos 14 dias.</p></div>`:''})()}
+    <div class="card"><h3 style="font-size:22px">Próximas aulas</h3><div class="list">${prox.slice(0,6).map(({d,t,rep})=>{const k=d+'|'+t.id,v=(S.att[k]||{})[a.id],canc=S.sess[k]==='cancelada';return `<div class="it" style="display:flex"><span class="sp"><b>${fmtD(d)} · ${t.hora}${rep?' <span class="chip ok">Reposição</span>':''}</b><span class="mut">${esc(t.nivel)} · ${esc(t.quadra||'')}${canc&&motivoOf(k)?' · '+esc(motivoOf(k)):''}</span></span>${canc?'<span class="chip bad">Cancelada</span>':v===3?`<button class="btn sm" data-a="desmarcarep" data-k="${k}">Desmarcar</button>`:v===2?`<button class="btn sm" data-a="aviso" data-k="${k}">Desfazer aviso</button>`:v===1?'<span class="chip ok">Presente</span>':`<button class="btn sm warn" data-a="aviso" data-k="${k}">Não vou</button>`}</div>`}).join('')||'<p class="mut">Nenhuma aula marcada.</p>'}</div></div>
     <div class="card"><div class="row"><h3 style="font-size:22px">Pagamento de ${fmtM(mesOf(TODAY)).toLowerCase()}</h3><span class="sp"></span>${CH[c.st]}</div>
     <p class="mut" style="margin:6px 0">${esc(plano(a))}${c.falta?` · em aberto ${brl(c.falta)}`:''}</p>
     ${c.falta?`<div class="row"><span>Pix: <b>${esc(S.cfg.pix)}</b></span><button class="btn sm" data-a="copypix">Copiar chave</button></div>${c.anal?'':'<button class="btn pri" data-a="sendcomp" style="margin-top:10px;width:100%">Já paguei: enviar comprovante</button>'}`:''}
@@ -488,7 +492,7 @@ async function reload(){
     camps:camps.map(k=>({...k,local:k.local||'',link:k.link||'',cupom:k.cupom||'',desconto:k.desconto||'',obs:k.obs||''})),
     cfg:{prof:cfg.prof||'Bruno',pix:cfg.pix||''},profs:{},rank:{}};
   profs.forEach(p=>S.profs[p.id]=p);
-  sess.forEach(r=>S.sess[r.data+'|'+r.turma_id]=r.status);
+  S.sessInfo={};sess.forEach(r=>{const k=r.data+'|'+r.turma_id;S.sess[k]=r.status;S.sessInfo[k]={motivo:r.motivo||'',repoe:r.repoe!==false}});
   pres.forEach(r=>{const k=r.data+'|'+r.turma_id;(S.att[k]=S.att[k]||{})[r.aluno_id]=r.status;if(r.rep_de)S.rep[k+'|'+r.aluno_id]=r.rep_de});
   avs.forEach(e=>(S.evals[e.aluno_id]=S.evals[e.aluno_id]||[]).push({data:e.data,notas:e.notas||{},com:e.comentario||''}));
   if(!adm)await Promise.all(S.alunos.filter(a=>a.ativo).map(a=>sb.rpc('ranking',{p_aluno:a.id}).then(r=>{S.rank[a.id]=r.data||[]})));
@@ -499,7 +503,14 @@ const kSplit=k=>{const i=k.indexOf('|');return{data:k.slice(0,i),turma_id:k.slic
 function savePres(k,sid){const{data,turma_id}=kSplit(k),v=(S.att[k]||{})[sid];
   if(v===undefined)return run(sb.from('presencas').delete().match({data,turma_id,aluno_id:sid}));
   return run(sb.from('presencas').upsert({data,turma_id,aluno_id:sid,status:v,rep_de:S.rep[k+'|'+sid]||null,updated_at:new Date().toISOString()}))}
-function saveSess(k){const{data,turma_id}=kSplit(k);S.sess[k]=S.sess[k]||'ok';return run(sb.from('sessoes').upsert({data,turma_id,status:S.sess[k]}))}
+function saveSess(k){const{data,turma_id}=kSplit(k),inf=S.sessInfo[k]||{};S.sess[k]=S.sess[k]||'ok';const row={data,turma_id,status:S.sess[k]};if(S.sess[k]==='cancelada'){row.motivo=inf.motivo||null;row.repoe=inf.repoe!==false}else{row.motivo=null;row.repoe=true}return run(sb.from('sessoes').upsert(row))}
+const MOTIVOS=['Chuva','Motivo pessoal do professor','Professor em campeonato ou viagem','Quadra indisponível','Feriado','Outro'];
+function fCancel(k){const t=T(k.slice(11));return `<div class="row"><h2>Cancelar aula</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <p class="mut">${fmtD(k.slice(0,10))} · ${t?t.hora+' · '+esc(t.nivel):''}</p>
+  <form id="fcancel" data-k="${k}"><label>Motivo</label><div style="display:grid;gap:8px">${MOTIVOS.map((m,i)=>`<label style="display:flex;gap:10px;align-items:center;font-weight:500;margin:0;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><input type="radio" name="mo" value="${m}" ${i===0?'checked':''} style="width:auto;min-height:0">${m}</label>`).join('')}</div>
+  <label for="mot">Detalhe <span class="mut">(opcional, aparece para os alunos)</span></label><input id="mot" placeholder="Ex.: consulta médica">
+  <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:14px"><input type="checkbox" id="mrp" checked style="width:22px;min-height:22px;flex:none;margin-top:2px"><span>Os alunos ganham uma aula de reposição <span class="mut">(desmarque em feriado, se for a sua regra)</span></span></label>
+  <button class="btn pri" style="width:100%;margin-top:16px">Confirmar cancelamento</button></form>`}
 const saveCred=a=>run(sb.from('alunos').update({creditos:a.creditos}).eq('id',a.id));
 const payRow=p=>({id:p.id,aluno_id:p.sid,mes:p.mes,valor:p.valor,data:p.data,forma:p.forma||null,ref:p.ref||null,comp_path:p.comp||null,status:p.status});
 const conqRow=c=>({id:c.id,aluno_id:c.sid||null,aluno_nome:c.nome,col:c.col,camp:c.camp,cat:c.cat||null,data:c.data,dupla:c.dupla||null,foto_path:c.foto||null,modelo:c.modelo||0,legenda:c.legenda||null});
@@ -630,7 +641,16 @@ document.addEventListener('click',async e=>{
     case'allpres':{const t=T(d.k.slice(11)),rec=S.att[d.k]||(S.att[d.k]={}),ops=[];if(!S.sess[d.k])ops.push(saveSess(d.k));
       const rows=[];S.alunos.filter(x=>x.ativo&&x.turmas.includes(t.id)).forEach(x=>{if(rec[x.id]===undefined){rec[x.id]=1;rows.push({...kSplit(d.k),aluno_id:x.id,status:1});if(x.tipo==='pacote'){x.creditos--;ops.push(saveCred(x))}}});
       render();if(rows.length)ops.push(run(sb.from('presencas').upsert(rows)));await Promise.all(ops)}break;
-    case'cancel':S.sess[d.k]=S.sess[d.k]==='cancelada'?'ok':'cancelada';render();await saveSess(d.k);break;
+    case'cancel':modal(fCancel(d.k));break;
+    case'descancel':S.sess[d.k]='ok';render();await saveSess(d.k);toast('Aula reativada.',1);break;
+    case'marcarep':{const ap=A(ses.id);modal(`<div class="row"><h2>Marcar reposição</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div><p class="mut">Repondo a aula de ${fmtD(d.k.slice(0,10))}</p><div id="vagas"><p class="mut">Buscando aulas com vaga…</p></div>`);
+      const{data:vs,error}=await sb.rpc('aulas_com_vaga',{p_aluno:ap.id});const box=$('#vagas');if(!box)break;
+      if(error){box.innerHTML='<p class="err">Não consegui buscar as aulas agora. Tente de novo.</p>';break}
+      const ok=(vs||[]).filter(x=>x.vagas_livres>0);
+      box.innerHTML=ok.length?`<div class="list">${ok.map(x=>`<div class="it" style="display:flex"><span class="sp"><b>${fmtD(x.data)} · ${esc(x.hora)}</b><span class="mut">${esc(x.nivel)}${x.quadra?' · '+esc(x.quadra):''} · ${x.vagas_livres} vaga${x.vagas_livres>1?'s':''}</span></span><button class="btn sm pri" data-a="escolherep" data-k="${x.data}|${x.turma_id}" data-r="${d.k}">Escolher</button></div>`).join('')}</div><p class="mut">Prefira uma turma do seu nível (${esc(ap.nivel)}).</p>`:'<p>Nenhuma aula com vaga nos próximos 14 dias. Fale com o professor.</p>'}break;
+    case'escolherep':{const{data,turma_id}=kSplit(d.k),rec=S.att[d.k]||(S.att[d.k]={});rec[ses.id]=3;S.rep[d.k+'|'+ses.id]=d.r;close();render();
+      await run(sb.from('presencas').insert({data,turma_id,aluno_id:ses.id,status:3,rep_de:d.r}),'Não deu para marcar a reposição. Tente de novo ou fale com o professor.');toast('Reposição marcada! O professor já vê seu nome na turma.',1)}break;
+    case'desmarcarep':{const{data,turma_id}=kSplit(d.k);delete (S.att[d.k]||{})[ses.id];delete S.rep[d.k+'|'+ses.id];render();await run(sb.from('presencas').delete().match({data,turma_id,aluno_id:ses.id}));toast('Reposição desmarcada. Você pode escolher outra aula.',1)}break;
     case'aluno':modal(fAluno(a));break;
     case'newaluno':modal(fAluno(null));break;
     case'ativo':a.status=a.ativo?'inativo':'ativo';a.ativo=!a.ativo;close();render();await run(sb.from('alunos').update({status:a.status}).eq('id',a.id));break;
@@ -777,6 +797,11 @@ document.addEventListener('submit',async e=>{
   }else if(f.id==='fcamp'){
     const id=f.dataset.id,row={id:id||uid(),nome:v('kn'),data:v('kd')||TODAY,local:v('kl')||null,link:/^https:\/\//.test(v('kli'))?v('kli'):null,cupom:v('kc').toUpperCase()||null,desconto:v('kds')||null,obs:v('ko')||null};
     lock(true);await run(sb.from('campeonatos').upsert(row));close();evTab='camps';await reload();render();
+  }else if(f.id==='fcancel'){
+    const k=f.dataset.k,mo=(f.querySelector('[name=mo]:checked')||{}).value||'Outro',det=v('mot'),motivo=det?(mo==='Outro'?det:mo+' ('+det+')'):mo,repoe=f.querySelector('#mrp').checked;
+    lock(true);S.sess[k]='cancelada';S.sessInfo[k]={motivo,repoe};await saveSess(k);
+    const t=T(k.slice(11)),msg=`Atenção, turma ${t?t.hora+' '+t.nivel:''}: a aula de ${fmtD(k.slice(0,10)).toLowerCase()} está cancelada. Motivo: ${motivo.toLowerCase()}.${repoe?' Todos ganham uma aula de reposição: é só marcar pelo app.':''}`;
+    render();modal(`<div class="row"><h2>Aula cancelada</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div><p>${esc(motivo)}${repoe?' · os alunos já veem a reposição no app.':''}</p><p class="mut">Avise a turma:</p><p style="background:var(--bg);padding:12px;border-radius:12px">${esc(msg)}</p><div class="row"><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Mandar no WhatsApp</a><button class="btn" data-a="copy" data-t="${esc(msg)}">Copiar mensagem</button></div>`);
   }else if(f.id==='fcfg'){
     lock(true);const row={prof:v('cp')||'Bruno',pix:v('cx')};await run(sb.from('config').update(row).eq('id',1));Object.assign(S.cfg,row);close();render();toast('Salvo.',1);
   }
