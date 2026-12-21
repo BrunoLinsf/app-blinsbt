@@ -28,7 +28,7 @@ const CATS=[['D','D · iniciante'],['C','C'],['B','B'],['A','A · avançado']];
 const catBadge=c=>c?`<span class="cat cat-${c}" title="Nível ${c}">${c}</span>`:'';
 const RANKC={A:4,B:3,C:2,D:1};
 const catAluno=a=>{let best='';(a.turmas||[]).forEach(id=>{const t=T(id);if(t&&t.categoria&&(RANKC[t.categoria]||0)>(RANKC[best]||0))best=t.categoria});return best};
-const turmasDia=d=>{const wd=pd(d).getDay();return S.turmas.filter(t=>t.dias.includes(wd)).sort((a,b)=>a.hora.localeCompare(b.hora))};
+const turmasDia=d=>{const wd=pd(d).getDay();return S.turmas.filter(t=>t.dias.includes(wd)&&t.tipo!=='livre').sort((a,b)=>a.hora.localeCompare(b.hora))};
 function repostas(){const s=new Set();for(const uk in S.rep){s.add(S.rep[uk]+'|'+uk.split('|')[2])}return s}
 function stats(sid,pref=''){let p=0,f=0,last=null;const rp=repostas();for(const k in S.att){if(pref&&!k.startsWith(pref))continue;if(S.sess[k]!=='ok')continue;const v=S.att[k][sid];if(v===1){p++;const d=k.slice(0,10);if(!last||d>last)last=d}else if((v===0||v===2)&&!rp.has(k+'|'+sid))f++}return{p,f,last,freq:p+f?Math.round(100*p/(p+f)):0}}
 function cobr(a,m){
@@ -147,7 +147,7 @@ function fAluno(a){
   <label for="ft">WhatsApp do aluno (DDD + número)</label><input id="ft" inputmode="tel" value="${esc(a.tel||'')}" placeholder="Se for criança, fica o do responsável">
   <label for="fnasc">Data de nascimento</label><input id="fnasc" type="date" value="${a.nasc||''}">
   <label for="fnv">Nível</label><select id="fnv">${['Iniciante','Intermediário','Avançado'].map(x=>`<option ${a.nivel===x?'selected':''}>${x}</option>`).join('')}</select>
-  <label>Turmas</label><div class="chk">${S.turmas.map(t=>`<label><input type="checkbox" name="tu" value="${t.id}" ${a.turmas.includes(t.id)?'checked':''}>${tName(t)} · ${esc(t.nivel)}${t.categoria?' · nível '+t.categoria:''}</label>`).join('')||'<span class="mut">Crie as turmas na aba Agenda.</span>'}</div>
+  <label>Turmas</label><div class="chk">${S.turmas.filter(t=>t.tipo!=='livre'||a.turmas.includes(t.id)).map(t=>`<label><input type="checkbox" name="tu" value="${t.id}" ${a.turmas.includes(t.id)?'checked':''}>${tName(t)} · ${esc(t.nivel)}${t.categoria?' · nível '+t.categoria:''}</label>`).join('')||'<span class="mut">Crie as turmas na aba Agenda.</span>'}</div>
   <label for="ftp">Forma de cobrança</label><select id="ftp"><option value="mensal" ${a.tipo==='mensal'?'selected':''}>Mensalidade</option><option value="pacote" ${a.tipo==='pacote'?'selected':''}>Pacote de aulas</option><option value="avulsa" ${a.tipo==='avulsa'?'selected':''}>Aula avulsa</option></select>
   <label for="fv">Valor deste aluno (R$) <span class="mut">— por mês, por pacote ou por aula, sem desconto</span></label><input id="fv" type="number" inputmode="decimal" min="0" value="${(()=>{const ps=(a.precos||[]).filter(x=>x.desde<=mesOf(TODAY)).sort((x,y)=>x.desde.localeCompare(y.desde));return ps.length?ps[ps.length-1].valor:a.valor})()}">
   <label for="fvd">Novo valor vale a partir de</label><input id="fvd" type="month" value="${mesOf(TODAY)}">
@@ -184,18 +184,22 @@ function vPag(){
 /* ---------- PROFESSOR: AGENDA ---------- */
 function vAgenda(){
   return `<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Turmas e horários</h2><span class="sp"></span><button class="btn pri" data-a="newturma">+ Nova turma</button></div>
-  ${[1,2,3,4,5,6,0].map(d=>{const ts=S.turmas.filter(t=>t.dias.includes(d)).sort((a,b)=>a.hora.localeCompare(b.hora));if(!ts.length)return'';return `<div class="card"><h3 style="font-size:22px">${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</h3><div class="list">${ts.map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length;return `<button class="it" data-a="turma" data-id="${t.id}"><span class="av" style="border-radius:12px">${t.hora.slice(0,2)}h</span><span class="sp"><b>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</b><span class="mut">${esc(t.quadra||'')}</span><span class="bar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,100*n/t.vagas)}%;${n>=t.vagas?'background:var(--coral)':''}"></i></span></span><span class="chip ${n>=t.vagas?'bad':''}">${n}/${t.vagas}</span></button>`}).join('')}</div></div>`}).join('')}`;
+  <div class="card" style="border:2px dashed var(--sea)"><div class="row"><div class="sp"><b>Agenda pública</b><div class="mut">Horários com vaga que você liberou aparecem para quem tiver o link, sem precisar de conta.</div></div><button class="btn sm pri" data-a="link" data-u="agenda">Copiar link</button><a class="btn sm" href="./?agenda" target="_blank" rel="noopener">Ver</a></div></div>
+  ${[1,2,3,4,5,6,0].map(d=>{const ts=S.turmas.filter(t=>t.dias.includes(d)).sort((a,b)=>a.hora.localeCompare(b.hora));if(!ts.length)return'';return `<div class="card"><h3 style="font-size:22px">${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</h3><div class="list">${ts.map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length,lv=t.tipo==='livre';return `<button class="it" data-a="turma" data-id="${t.id}" ${lv?'style="border:2px dashed var(--line);border-radius:14px;padding:12px"':''}><span class="av" style="border-radius:12px;${lv?'background:var(--bg);color:var(--sea);border:2px dashed var(--sea)':''}">${t.hora.slice(0,2)}h</span><span class="sp"><b>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</b><span class="mut">${lv?'Horário livre':esc(t.quadra||'')}${t.publico?' · na agenda pública':''}</span>${lv?'':`<span class="bar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,100*n/t.vagas)}%;${n>=t.vagas?'background:var(--coral)':''}"></i></span>`}</span>${lv?'<span class="chip mid">Livre</span>':`<span class="chip ${n>=t.vagas?'bad':''}">${n}/${t.vagas}</span>`}</button>`}).join('')}</div></div>`}).join('')}`;
 }
 function fTurma(t){
-  const n=!t;t=t||{id:'',dias:[],hora:'18:00',nivel:'',quadra:'Quadra 1',vagas:6,categoria:''};
+  const n=!t;t=t||{id:'',dias:[],hora:'18:00',nivel:'',quadra:'Quadra 1',vagas:6,categoria:'',tipo:'turma',publico:false};
   const al=n?[]:S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id));
   return `<div class="row"><h2>${n?'Nova turma':tName(t)}</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
-  <form id="fturma" data-id="${t.id}"><label>Dias</label><div class="chk">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" name="dd" value="${d}" ${t.dias.includes(d)?'checked':''}>${DIAS[d]}</label>`).join('')}</div>
+  <form id="fturma" data-id="${t.id}"><label>Tipo</label><div class="tri"><label class="t-cat"><input type="radio" name="tt" value="turma" ${t.tipo!=='livre'?'checked':''}>Turma</label><label class="t-cat"><input type="radio" name="tt" value="livre" ${t.tipo==='livre'?'checked':''}>Horário livre</label></div>
+  <p class="mut" style="margin:4px 0 0">Horário livre é um horário seu sem alunos, aberto para novos alunos ou aula experimental. Ele não aparece na Presença.</p>
+  <label>Dias</label><div class="chk">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" name="dd" value="${d}" ${t.dias.includes(d)?'checked':''}>${DIAS[d]}</label>`).join('')}</div>
   <label for="th">Horário</label><input id="th" type="time" value="${t.hora}">
   <label for="tn">Nome da turma</label><input id="tn" value="${esc(t.nivel)}" placeholder="Ex.: Turma da noite, Kids, Feminino">
   <label>Nível da turma</label><div class="tri">${CATS.map(([c,l])=>`<label class="t-cat"><input type="radio" name="tc" value="${c}" ${t.categoria===c?'checked':''}>${l}</label>`).join('')}</div>
   <p class="mut" style="margin:4px 0 0">D é o mais iniciante e A o mais avançado.</p>
   <label for="tq">Quadra</label><input id="tq" value="${esc(t.quadra)}">
+  <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:14px"><input type="checkbox" id="tpub" ${t.publico?'checked':''} style="width:22px;min-height:22px;flex:none;margin-top:2px"><span>Mostrar na <b>agenda pública</b> enquanto tiver vaga <span class="mut">(quem recebe o link vê o horário e chama você no WhatsApp para uma aula experimental)</span></span></label>
   <label for="tv">Vagas</label><input id="tv" type="number" min="1" value="${t.vagas}">
   <div class="row" style="margin-top:16px"><button class="btn pri">Salvar</button>${n?'':`<button type="button" class="btn warn" data-a="delturma" data-id="${t.id}">Excluir turma</button>`}</div></form>
   ${n?'':`<h3 style="font-size:22px;margin-top:20px">Alunos (${al.length}/${t.vagas})</h3><div class="list">${al.map(a=>`<button class="it" data-a="aluno" data-id="${a.id}"><span class="av">${esc(ini(a.nome))}</span><b>${esc(a.nome)}</b></button>`).join('')||'<p class="mut">Nenhum aluno ainda. Inclua pela ficha do aluno.</p>'}</div>`}`;
@@ -214,7 +218,7 @@ function vPainel(){
   const sum=st.filter(x=>!x.s.last||x.s.last<lim);
   const pac=at.filter(a=>a.tipo==='pacote'&&a.creditos<=2);
   const tipos=[['mensal','Mensalidade'],['pacote','Pacote'],['avulsa','Avulsa']].map(([k,l])=>[l,at.filter(a=>a.tipo===k).length]);
-  const tf=S.turmas.map(t=>{let p=0,f=0;for(const k in S.att){if(!k.endsWith('|'+t.id)||!k.startsWith(m)||S.sess[k]!=='ok')continue;for(const v of Object.values(S.att[k]))v===1?p++:f++}return[tName(t)+' · '+t.nivel,p+f?Math.round(100*p/(p+f)):0]});
+  const tf=S.turmas.filter(t=>t.tipo!=='livre').map(t=>{let p=0,f=0;for(const k in S.att){if(!k.endsWith('|'+t.id)||!k.startsWith(m)||S.sess[k]!=='ok')continue;for(const v of Object.values(S.att[k]))v===1?p++:f++}return[tName(t)+' · '+t.nivel,p+f?Math.round(100*p/(p+f)):0]});
   const bars=(arr,max,suf='')=>arr.map(([l,v])=>`<div style="margin:8px 0"><div class="row"><span>${esc(l)}</span><span class="sp"></span><b>${v}${suf}</b></div><div class="bar"><i style="width:${max?100*v/max:0}%"></i></div></div>`).join('');
   return `<h2 style="font-size:30px;margin-bottom:12px">${fmtM(m)}: ${at.length} aluno${at.length===1?'':'s'} ativo${at.length===1?'':'s'}, ${aulas} aula${aulas===1?'':'s'} dada${aulas===1?'':'s'}</h2>
   <div class="kpis"><div class="card"><div class="big">${at.length}</div><div class="mut">alunos ativos</div></div><div class="card"><div class="big">${aulas}</div><div class="mut">aulas dadas no mês${canc?` · ${canc} canceladas`:''}</div></div><div class="card"><div class="big" style="color:var(--ok)">${brl(rec)}</div><div class="mut">recebido no mês</div></div><div class="card"><div class="big" style="color:var(--coral)">${brl(ab)}</div><div class="mut">em aberto</div></div><div class="card"><div class="big">${freq}%</div><div class="mut">frequência média</div></div></div>
@@ -540,14 +544,14 @@ async function reload(){
     sb.from('config').select('*').eq('id',1).maybeSingle().then(r=>r.data||{}),
     adm?all(()=>sb.from('profiles').select('*')):Promise.resolve([me]),
     all(()=>sb.from('relatos').select('*').order('data',{ascending:false})).catch(()=>[])]);
-  S={turmas:turmas.map(t=>({...t,dias:t.dias||[],vagas:+t.vagas})),
+  S={turmas:turmas.map(t=>({...t,dias:t.dias||[],vagas:+t.vagas,tipo:t.tipo||'turma',publico:!!t.publico})),
     alunos:alunos.map(r=>({...r,turmas:r.turmas||[],valor:+r.valor,desc:+r.descp||0,aulasPacote:r.aulas_pacote,creditos:+r.creditos||0,ativo:r.status==='ativo',foto:r.foto_path,
       precos:(r.precos&&r.precos.length?r.precos:[{desde:'2000-01',valor:+r.valor}]).map(x=>({desde:x.desde,valor:+x.valor}))})),
     att:{},sess:{},rep:{},
     pays:pays.map(p=>({id:p.id,sid:p.aluno_id,mes:p.mes,valor:+p.valor,data:p.data,forma:p.forma,ref:p.ref||'',comp:p.comp_path,status:p.status})),
     evals:{},conq:conq.map(c=>({id:c.id,status:c.status||'ok',sid:c.aluno_id,nome:c.aluno_nome,col:c.col,camp:c.camp,cat:c.cat||'',data:c.data,dupla:c.dupla||'',foto:c.foto_path,modelo:c.modelo||0,legenda:c.legenda||''})),
     camps:camps.map(k=>({...k,local:k.local||'',link:k.link||'',cupom:k.cupom||'',desconto:k.desconto||'',obs:k.obs||''})),
-    cfg:{prof:cfg.prof||'Bruno',pix:cfg.pix||''},profs:{},rank:{}};
+    cfg:{prof:cfg.prof||'Bruno',pix:cfg.pix||'',whatsapp:cfg.whatsapp||''},profs:{},rank:{}};
   profs.forEach(p=>S.profs[p.id]=p);
   S.relatos=rels.map(r=>({id:r.id,sid:r.aluno_id,conq:r.conquista_id,camp:r.camp||'',data:r.data,notas:r.notas||{},funcionou:r.funcionou||'',travou:r.travou||'',conf:r.confianca,resposta:r.resposta||''}));
   S.sessInfo={};sess.forEach(r=>{const k=r.data+'|'+r.turma_id;S.sess[k]=r.status;S.sessInfo[k]={motivo:r.motivo||'',repoe:r.repoe!==false}});
@@ -766,7 +770,7 @@ document.addEventListener('click',async e=>{
     case'pickleg':{const c=S.conq.find(q=>q.id===st.id);c.legenda=c.legs[+d.i].texto;drawStudio();await run(sb.from('conquistas').update({legenda:c.legenda}).eq('id',c.id))}break;
     case'copyleg':navigator.clipboard?.writeText($('#leg').value).then(()=>{b.textContent='Copiada!'},()=>{b.textContent='Selecione e copie o texto'});break;
     case'copy':navigator.clipboard?.writeText(d.t).then(()=>{b.textContent='Copiado!'},()=>{b.textContent='Copie: '+d.t});break;
-    case'link':navigator.clipboard?.writeText(location.origin).then(()=>{b.textContent='Link copiado!'},()=>{b.textContent=location.origin});break;
+    case'link':{const u=location.origin+(d.u==='agenda'?'/?agenda':'');navigator.clipboard?.writeText(u).then(()=>{b.textContent='Link copiado!'},()=>{b.textContent=u})}break;
     case'dl':case'share':{const msg=$('#dlmsg');if(!lastCv){msg.textContent='Aguarde a arte terminar de carregar.';return}
       const c=S.conq.find(q=>q.id===st.id),blob=await new Promise(r=>lastCv.toBlob(r,'image/jpeg',.92));
       const fn=`conquista-${(c.nome||'aluno').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-')}-${st.fmt}.jpg`,file=new File([blob],fn,{type:'image/jpeg'});
@@ -778,8 +782,9 @@ document.addEventListener('click',async e=>{
     case'delcamp':if(b.dataset.ok){S.camps=S.camps.filter(k=>k.id!==d.id);close();render();await run(sb.from('campeonatos').delete().eq('id',d.id))}else{b.dataset.ok=1;b.textContent='Toque de novo para excluir'}break;
     case'close':close();break;
     case'menu':modal(`<div class="row"><h2>Menu</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
-      ${me.is_admin?`<form id="fcfg"><label for="cp">Seu nome</label><input id="cp" value="${esc(S.cfg.prof)}"><label for="cx">Chave Pix (aparece para os alunos e na cobrança)</label><input id="cx" value="${esc(S.cfg.pix)}"><button class="btn pri" style="margin-top:12px">Salvar</button></form>
-      <h3 style="font-size:22px;margin-top:20px">Link do app para os alunos</h3><p style="margin:4px 0 8px;word-break:break-all"><b>${esc(location.origin)}</b></p><button class="btn sm" data-a="link">Copiar link</button>`
+      ${me.is_admin?`<form id="fcfg"><label for="cp">Seu nome</label><input id="cp" value="${esc(S.cfg.prof)}"><label for="cx">Chave Pix (aparece para os alunos e na cobrança)</label><input id="cx" value="${esc(S.cfg.pix)}"><label for="cw">WhatsApp para aula experimental <span class="mut">(aparece na agenda pública)</span></label><input id="cw" inputmode="tel" value="${esc(S.cfg.whatsapp||me.tel||'')}"><button class="btn pri" style="margin-top:12px">Salvar</button></form>
+      <h3 style="font-size:22px;margin-top:20px">Link do app para os alunos</h3><p style="margin:4px 0 8px;word-break:break-all"><b>${esc(location.origin)}</b></p><button class="btn sm" data-a="link">Copiar link</button>
+      <h3 style="font-size:22px;margin-top:20px">Agenda pública (aula experimental)</h3><p style="margin:4px 0 8px;word-break:break-all"><b>${esc(location.origin)}/?agenda</b></p><div class="row"><button class="btn sm" data-a="link" data-u="agenda">Copiar link</button><a class="btn sm" href="./?agenda" target="_blank" rel="noopener">Ver como visitante</a></div>`
       :`<form id="fperfil"><label for="pn">Seu nome</label><input id="pn" value="${esc(me.nome||'')}"><label for="pt">WhatsApp</label><input id="pt" inputmode="tel" value="${esc(me.tel||'')}">
       <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:12px"><input type="checkbox" id="pi" ${me.aceite_imagem?'checked':''} style="width:22px;min-height:22px;flex:none;margin-top:2px"><span>Autorizo o uso de imagem nas redes do B Lins BT e no grupo de alunos.</span></label>
       <button class="btn pri" style="margin-top:12px">Salvar</button></form>`}
@@ -802,6 +807,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='filtro'){filtro=t.value;render();return}
   if(t.id==='ftp'){$('#faluno').dataset.t=t.value;return}
+  if(t.name==='tt'){const p=$('#tpub');if(p)p.checked=t.value==='livre';return}
   if(t.dataset.a==='addsess'&&t.value){const k=t.dataset.k,rec=S.att[k]||(S.att[k]={}),a=A(t.value),pr=pendRep(a.id,k.slice(0,10)),ops=[];rec[a.id]=1;if(!S.sess[k])ops.push(saveSess(k));
     if(pr.length)S.rep[k+'|'+a.id]=pr[0];else if(a.tipo==='pacote'){a.creditos--;ops.push(saveCred(a))}
     render();ops.push(savePres(k,a.id));await Promise.all(ops).catch(()=>{});return}
@@ -859,7 +865,7 @@ document.addEventListener('submit',async e=>{
     await run(sb.from('avaliacoes').insert({aluno_id:id,data:TODAY,notas,comentario:v('evc')||null}));
     (S.evals[id]=S.evals[id]||[]).push({data:TODAY,notas,com:v('evc')});modal(fAluno(A(id)));toast('Avaliação salva.',1);
   }else if(f.id==='fturma'){
-    const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,row={id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
+    const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,tipo=(f.querySelector('[name=tt]:checked')||{}).value||'turma',row={tipo,publico:f.querySelector('#tpub').checked,id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(tipo==='livre'?'Horário livre':cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
     lock(true);await run(sb.from('turmas').upsert(row));close();await reload();render();
   }else if(f.id==='fconq'){
     const id=f.dataset.id,old=id?S.conq.find(q=>q.id===id):null;
@@ -906,10 +912,26 @@ document.addEventListener('submit',async e=>{
     lock(true);await run(sb.from('relatos').update({resposta:txt,resposta_em:new Date().toISOString()}).eq('id',r.id));r.resposta=txt;
     if($('#modal').classList.contains('on')&&$('#faluno'))modal(fAluno(A(r.sid)));render();toast('Plano enviado! O aluno já vê.',1);
   }else if(f.id==='fcfg'){
-    lock(true);const row={prof:v('cp')||'Bruno',pix:v('cx')};await run(sb.from('config').update(row).eq('id',1));Object.assign(S.cfg,row);close();render();toast('Salvo.',1);
+    lock(true);const row={prof:v('cp')||'Bruno',pix:v('cx'),whatsapp:v('cw').replace(/\D/g,'')||null};await run(sb.from('config').update(row).eq('id',1));Object.assign(S.cfg,row);close();render();toast('Salvo.',1);
   }
   }catch(err){console.error(err);busy=false;lock(false)}
 });
+
+/* =================== AGENDA PÚBLICA =================== */
+async function agendaPublica(){
+  $('#app').innerHTML=`<header><div class="in">${ball(64)}<div><h1>B Lins BT</h1><p>Agenda de horários · beach tennis</p></div></div></header><main><p class="mut">Carregando horários…</p></main>`;
+  const{data,error}=await sb.rpc('agenda_publica');
+  if(error||!data){$('main').innerHTML='<div class="card"><p>Não consegui carregar a agenda agora. Tente de novo em instantes.</p></div>';return}
+  const hs=data.horarios||[],prof=data.prof||'Bruno',w=(data.whatsapp||'').replace(/\D/g,''),tel=w.length<=11?'55'+w:w;
+  const DN=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+  const msg=h=>`Olá, professor ${prof}! Vi na agenda o horário de ${h.dias.map(x=>DN[x].toLowerCase()).join(' e ')} às ${h.hora}${h.categoria?' (nível '+h.categoria+')':''} e quero marcar uma aula experimental de beach tennis. Meu nome é `;
+  const card=(d,h)=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:8px"><span class="av" style="border-radius:12px">${esc(h.hora.slice(0,2))}h</span><span class="sp" style="min-width:150px"><b>${esc(h.hora)}${h.tipo==='livre'?' · Horário livre':' · '+esc(h.nome)}${catBadge(h.categoria)}</b><span class="mut">${h.tipo==='livre'?'Aula experimental, particular ou nova turma':`${h.vagas_livres} vaga${h.vagas_livres>1?'s':''} na turma`}${h.quadra?' · '+esc(h.quadra):''}</span></span>${w?`<a class="btn sm pri" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(msg(h))}">Quero este horário</a>`:''}</div>`;
+  const dias=[1,2,3,4,5,6,0].map(d=>{const l=hs.filter(h=>(h.dias||[]).includes(d)).sort((x,y)=>x.hora.localeCompare(y.hora));return l.length?`<div class="card"><h3 style="font-size:22px">${DN[d]}</h3><div class="list">${l.map(h=>card(d,h)).join('')}</div></div>`:''}).join('');
+  $('main').innerHTML=`<div class="card hero"><h2 style="font-size:34px">Venha jogar beach tennis!</h2><p style="margin:8px 0 0">Estes são os horários com vaga com o professor ${esc(prof)}. Escolha um e chame no WhatsApp para marcar sua <b>aula experimental</b>.</p></div>
+  ${dias||'<div class="card"><p>No momento todos os horários estão ocupados. Chame no WhatsApp para entrar na lista de espera.</p>'+(w?`<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent('Olá, professor '+prof+'! Quero fazer aula de beach tennis. Pode me avisar quando abrir um horário?')}">Chamar no WhatsApp</a>`:'')+'</div>'}
+  <p class="mut">Níveis: ${catBadge('D')} iniciante ${catBadge('C')} ${catBadge('B')} ${catBadge('A')} avançado</p>
+  <p style="margin-top:18px">Já é aluno? <a href="./" style="color:var(--sea);font-weight:700">Entrar no app</a></p>`;
+}
 
 /* =================== INÍCIO =================== */
 async function start(){
@@ -925,5 +947,5 @@ async function start(){
 }
 sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){me=null;S=null;authMode='login';render()}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-start();
+if(/(^|[?&])agenda\b/.test(location.search))agendaPublica();else start();
 }
