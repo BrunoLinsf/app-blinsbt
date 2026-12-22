@@ -184,8 +184,8 @@ function vPag(){
 /* ---------- PROFESSOR: AGENDA ---------- */
 function vAgenda(){
   return `<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Turmas e horários</h2><span class="sp"></span><button class="btn pri" data-a="newturma">+ Nova turma</button></div>
-  <div class="card" style="border:2px dashed var(--sea)"><div class="row"><div class="sp"><b>Agenda pública</b><div class="mut">Horários com vaga que você liberou aparecem para quem tiver o link, sem precisar de conta.</div></div><button class="btn sm pri" data-a="link" data-u="agenda">Copiar link</button><a class="btn sm" href="./?agenda" target="_blank" rel="noopener">Ver</a></div></div>
-  ${[1,2,3,4,5,6,0].map(d=>{const ts=S.turmas.filter(t=>t.dias.includes(d)).sort((a,b)=>a.hora.localeCompare(b.hora));if(!ts.length)return'';return `<div class="card"><h3 style="font-size:22px">${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</h3><div class="list">${ts.map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length,lv=t.tipo==='livre';return `<button class="it" data-a="turma" data-id="${t.id}" ${lv?'style="border:2px dashed var(--line);border-radius:14px;padding:12px"':''}><span class="av" style="border-radius:12px;${lv?'background:var(--bg);color:var(--sea);border:2px dashed var(--sea)':''}">${t.hora.slice(0,2)}h</span><span class="sp"><b>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</b><span class="mut">${lv?'Horário livre':esc(t.quadra||'')}${t.publico?' · na agenda pública':''}</span>${t.publico&&!lv?`<span style="display:block;margin-top:4px"><span class="chip ok">Vaga aberta${t.vaga_cat?' · nível '+t.vaga_cat:''}${t.vaga_genero?' · '+esc(t.vaga_genero):''}${t.vaga_qtd?' · '+t.vaga_qtd:''}</span></span>`:''}${lv?'':`<span class="bar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,100*n/t.vagas)}%;${n>=t.vagas?'background:var(--coral)':''}"></i></span>`}</span>${lv?'<span class="chip mid">Livre</span>':`<span class="chip ${n>=t.vagas?'bad':''}">${n}/${t.vagas}</span>`}</button>`}).join('')}</div></div>`}).join('')}`;
+  <div class="card" style="border:2px dashed var(--sea)"><div class="row"><div class="sp"><b>Agenda pública</b><div class="mut">Horários com vaga que você liberou aparecem para quem tiver o link, sem precisar de conta.</div></div><button class="btn sm pri" data-a="link" data-u="agenda">Copiar link</button><a class="btn sm" href="./?agenda" target="_blank" rel="noopener">Ver</a></div>${pendenciasHtml()}</div>
+  ${[1,2,3,4,5,6,0].map(d=>{const ts=S.turmas.filter(t=>t.dias.includes(d)).sort((a,b)=>a.hora.localeCompare(b.hora));if(!ts.length)return'';return `<div class="card"><h3 style="font-size:22px">${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</h3><div class="list">${ts.map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length,lv=t.tipo==='livre';return `<button class="it" data-a="turma" data-id="${t.id}" ${lv?'style="border:2px dashed var(--line);border-radius:14px;padding:12px"':''}><span class="av" style="border-radius:12px;${lv?'background:var(--bg);color:var(--sea);border:2px dashed var(--sea)':''}">${t.hora.slice(0,2)}h</span><span class="sp"><b>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</b><span class="mut">${lv?'Horário livre':esc(t.quadra||'')}${t.publico_alvo?' · '+esc(t.publico_alvo):''}${t.publico?' · na agenda pública':''}</span>${t.publico&&!lv?`<span style="display:block;margin-top:4px"><span class="chip ok">Vaga aberta${t.vaga_cat?' · nível '+t.vaga_cat:''}${t.vaga_genero?' · '+esc(t.vaga_genero):''}${t.vaga_qtd?' · '+t.vaga_qtd:''}</span></span>`:''}${lv?'':`<span class="bar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,100*n/t.vagas)}%;${n>=t.vagas?'background:var(--coral)':''}"></i></span>`}</span>${lv?'<span class="chip mid">Livre</span>':`<span class="chip ${n>=t.vagas?'bad':''}">${n}/${t.vagas}</span>`}</button>`}).join('')}</div></div>`}).join('')}`;
 }
 function fTurma(t){
   const n=!t;t=t||{id:'',dias:[],hora:'18:00',nivel:'',quadra:'Quadra 1',vagas:6,categoria:'',tipo:'turma',publico:false};
@@ -198,6 +198,8 @@ function fTurma(t){
   <label for="tn">Nome da turma</label><input id="tn" value="${esc(t.nivel)}" placeholder="Ex.: Turma da noite, Kids, Feminino">
   <label>Nível da turma</label><div class="tri">${CATS.map(([c,l])=>`<label class="t-cat"><input type="radio" name="tc" value="${c}" ${t.categoria===c?'checked':''}>${l}</label>`).join('')}</div>
   <p class="mut" style="margin:4px 0 0">D é o mais iniciante e A o mais avançado.</p>
+  <label for="tpa">Público da turma</label><select id="tpa">${[['','Escolha'],['Misto','Misto (homens e mulheres)'],['Feminino','Feminino'],['Masculino','Masculino'],['Kids','Kids'],['Adolescentes','Adolescentes']].map(([v,l])=>`<option value="${v}" ${(t.publico_alvo||'')===v?'selected':''}>${l}</option>`).join('')}</select>
+  <label for="tdu">Duração da aula (minutos)</label><input id="tdu" type="number" min="15" max="240" step="5" value="${t.duracao||''}" placeholder="Ex.: 60">
   <label for="tq">Quadra</label><input id="tq" value="${esc(t.quadra)}">
   <div class="card" style="margin-top:14px;background:var(--bg)">
   <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:0"><input type="checkbox" id="tpub" ${t.publico?'checked':''} style="width:22px;min-height:22px;flex:none;margin-top:2px"><span><b id="tpubl">${t.tipo==='livre'?'Mostrar na agenda pública':'Tenho vaga disponível nesta turma'}</b> <span class="mut">(aparece na agenda pública para quem tem o link chamar você no WhatsApp)</span></span></label>
@@ -557,7 +559,7 @@ async function reload(){
     pays:pays.map(p=>({id:p.id,sid:p.aluno_id,mes:p.mes,valor:+p.valor,data:p.data,forma:p.forma,ref:p.ref||'',comp:p.comp_path,status:p.status})),
     evals:{},conq:conq.map(c=>({id:c.id,status:c.status||'ok',sid:c.aluno_id,nome:c.aluno_nome,col:c.col,camp:c.camp,cat:c.cat||'',data:c.data,dupla:c.dupla||'',foto:c.foto_path,modelo:c.modelo||0,legenda:c.legenda||''})),
     camps:camps.map(k=>({...k,local:k.local||'',link:k.link||'',cupom:k.cupom||'',desconto:k.desconto||'',obs:k.obs||''})),
-    cfg:{prof:cfg.prof||'Bruno',pix:cfg.pix||'',whatsapp:cfg.whatsapp||''},profs:{},rank:{}};
+    cfg:{prof:cfg.prof||'Bruno',pix:cfg.pix||'',whatsapp:cfg.whatsapp||'',site:cfg.site||{}},profs:{},rank:{}};
   profs.forEach(p=>S.profs[p.id]=p);
   S.relatos=rels.map(r=>({id:r.id,sid:r.aluno_id,conq:r.conquista_id,camp:r.camp||'',data:r.data,notas:r.notas||{},funcionou:r.funcionou||'',travou:r.travou||'',conf:r.confianca,resposta:r.resposta||''}));
   S.sessInfo={};sess.forEach(r=>{const k=r.data+'|'+r.turma_id;S.sess[k]=r.status;S.sessInfo[k]={motivo:r.motivo||'',repoe:r.repoe!==false}});
@@ -594,9 +596,10 @@ const REGRAS=`<h3>1. Matrícula</h3><p>A matrícula é feita por este app. Menor
 <h3>7. Dados e imagem</h3><p>Seus dados servem só para organizar as aulas e só o professor vê. Cada família vê apenas os próprios dados. Dados como marca de raquete só aparecem em números gerais. Fotos e vídeos só são publicados com a autorização de imagem marcada; para menores, o professor pede um ok antes de cada publicação. Você pode pedir para ver, corrigir ou apagar seus dados a qualquer momento.</p>`;
 function vAuth(){
   const cad=authMode==='cad';
-  return `<header><div class="in">${ball(64)}<div><h1>B Lins BT</h1><p>Aulas de beach tennis</p></div></div></header>
-  <main class="login">
-  <a href="./?agenda" class="card agbtn"><span class="agic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span><span class="sp"><b>Ver agenda de horários</b><span>Ainda não é aluno? Veja os horários com vaga e marque uma aula experimental.</span></span><span class="agar">›</span></a>
+  return `<header><div class="in">${ball(76)}<div><h1>B Lins BT</h1><p>Aulas de beach tennis · Beach Tennis Coach</p></div></div></header>
+  <main class="login home-main">
+  ${homeHero()}
+  <h3 class="jaaluno">Já é aluno? Entre ou crie sua conta</h3>
   <div class="who"><button data-a="authmode" data-v="login" class="${!cad?'on':''}">Entrar</button><button data-a="authmode" data-v="cad" class="${cad?'on':''}">Criar conta</button></div>
   <form class="card" id="fauth">
   ${cad?`<p class="mut" style="margin:0 0 4px">Crie a conta com os dados de quem vai pagar. Se for para seu filho, depois você cadastra ele aqui dentro.</p>
@@ -747,6 +750,7 @@ document.addEventListener('click',async e=>{
     case'ativo':a.status=a.ativo?'inativo':'ativo';a.ativo=!a.ativo;close();render();await run(sb.from('alunos').update({status:a.status}).eq('id',a.id));break;
     case'recusar':if(b.dataset.ok){close();S.alunos=S.alunos.filter(x=>x.id!==a.id);render();await run(sb.from('alunos').delete().eq('id',a.id));if(a.foto)sb.storage.from('fotos').remove([a.foto]);toast('Cadastro recusado e apagado.',1)}else{b.dataset.ok=1;b.textContent='Toque de novo para recusar e apagar'}break;
     case'editperfil':modal(fMeuPerfil(A(ses.id)));break;
+    case'site':modal(fSite());break;
     case'relato':{const c=S.conq.find(q=>q.id===d.c);modal(fRelato(A(ses.id),c))}break;
     case'novapart':modal(fPart(A(ses.id)));break;
     case'confconq':{const c=S.conq.find(q=>q.id===d.id);c.status='ok';render();await run(sb.from('conquistas').update({status:'ok'}).eq('id',c.id));toast('Resultado confirmado! Já vale pontos para o aluno.',1)}break;
@@ -793,6 +797,7 @@ document.addEventListener('click',async e=>{
     case'menu':modal(`<div class="row"><h2>Menu</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
       ${me.is_admin?`<form id="fcfg"><label for="cp">Seu nome</label><input id="cp" value="${esc(S.cfg.prof)}"><label for="cx">Chave Pix (aparece para os alunos e na cobrança)</label><input id="cx" value="${esc(S.cfg.pix)}"><label for="cw">WhatsApp para aula experimental <span class="mut">(aparece na agenda pública)</span></label><input id="cw" inputmode="tel" value="${esc(S.cfg.whatsapp||me.tel||'')}"><button class="btn pri" style="margin-top:12px">Salvar</button></form>
       <h3 style="font-size:22px;margin-top:20px">Link do app para os alunos</h3><p style="margin:4px 0 8px;word-break:break-all"><b>${esc(location.origin)}</b></p><button class="btn sm" data-a="link">Copiar link</button>
+      <h3 style="font-size:22px;margin-top:20px">Página pública</h3><p class="mut" style="margin:4px 0 8px">Local, mapa, aula experimental, valores, Instagram, foto de capa e depoimentos.</p><button class="btn sm pri" data-a="site">Editar página pública</button>
       <h3 style="font-size:22px;margin-top:20px">Agenda pública (aula experimental)</h3><p style="margin:4px 0 8px;word-break:break-all"><b>${esc(location.origin)}/?agenda</b></p><div class="row"><button class="btn sm" data-a="link" data-u="agenda">Copiar link</button><a class="btn sm" href="./?agenda" target="_blank" rel="noopener">Ver como visitante</a></div>`
       :`<form id="fperfil"><label for="pn">Seu nome</label><input id="pn" value="${esc(me.nome||'')}"><label for="pt">WhatsApp</label><input id="pt" inputmode="tel" value="${esc(me.tel||'')}">
       <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:12px"><input type="checkbox" id="pi" ${me.aceite_imagem?'checked':''} style="width:22px;min-height:22px;flex:none;margin-top:2px"><span>Autorizo o uso de imagem nas redes do B Lins BT e no grupo de alunos.</span></label>
@@ -825,6 +830,7 @@ document.addEventListener('change',async e=>{
   try{
   if(t.id==='qf'){pendFoto=await readImg(t.files[0],1400,'image/jpeg');const p=$('#qfp');p.src=pendFoto;p.style.display='block'}
   if(t.id==='pc'){pendComp=await readImg(t.files[0],1600,'image/jpeg');const p=$('#pcp');p.src=pendComp;p.style.display='block'}
+  if(t.id==='s_foto'){pendCapa=await readImg(t.files[0],1600,'image/jpeg');const p=$('#s_fotop');p.src=pendCapa;p.style.display='block'}
   if(t.id==='cfo'){pendPerfil=await readImg(t.files[0],700,'image/jpeg');const p=$('#cfp');p.removeAttribute('data-sp');p.src=pendPerfil;p.style.display='block';const i=$('#cfi');if(i)i.style.display='none'}
   if(t.dataset.pid){const p=S.pays.find(x=>x.id===t.dataset.pid),img=await readImg(t.files[0],1600,'image/jpeg');t.disabled=true;
     const path=await upload('comprovantes',`${p.sid}/${p.id}-${Date.now()}.jpg`,img);p.comp=path;await run(sb.from('pagamentos').update({comp_path:path}).eq('id',p.id));modal(fPays(A(p.sid),p.mes));render()}
@@ -875,7 +881,7 @@ document.addEventListener('submit',async e=>{
     await run(sb.from('avaliacoes').insert({aluno_id:id,data:TODAY,notas,comentario:v('evc')||null}));
     (S.evals[id]=S.evals[id]||[]).push({data:TODAY,notas,com:v('evc')});modal(fAluno(A(id)));toast('Avaliação salva.',1);
   }else if(f.id==='fturma'){
-    const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,tipo=(f.querySelector('[name=tt]:checked')||{}).value||'turma',row={tipo,publico:f.querySelector('#tpub').checked,vaga_cat:(f.querySelector('[name=vc]:checked')||{}).value||null,vaga_genero:v('vg')||null,vaga_qtd:+v('vq')||null,id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(tipo==='livre'?'Horário livre':cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
+    const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,tipo=(f.querySelector('[name=tt]:checked')||{}).value||'turma',row={tipo,publico_alvo:v('tpa')||null,duracao:(+v('tdu')>=15&&+v('tdu')<=240)?+v('tdu'):null,publico:f.querySelector('#tpub').checked,vaga_cat:(f.querySelector('[name=vc]:checked')||{}).value||null,vaga_genero:v('vg')||null,vaga_qtd:+v('vq')||null,id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(tipo==='livre'?'Horário livre':cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
     lock(true);await run(sb.from('turmas').upsert(row));close();await reload();render();
   }else if(f.id==='fconq'){
     const id=f.dataset.id,old=id?S.conq.find(q=>q.id===id):null;
@@ -921,42 +927,158 @@ document.addEventListener('submit',async e=>{
     const r=S.relatos.find(x=>x.id===f.dataset.id),txt=(f.querySelector('textarea').value||'').trim();if(!txt)return;
     lock(true);await run(sb.from('relatos').update({resposta:txt,resposta_em:new Date().toISOString()}).eq('id',r.id));r.resposta=txt;
     if($('#modal').classList.contains('on')&&$('#faluno'))modal(fAluno(A(r.sid)));render();toast('Plano enviado! O aluno já vê.',1);
+  }else if(f.id==='fsite'){
+    const site={};SITE_FIELDS.forEach(([k])=>{site[k]=v('s_'+k)});site.depoimentos=v('s_depoimentos');site.foto=(S.cfg.site||{}).foto||'';
+    lock(true);if(pendCapa){const path=`capa-${Date.now()}.jpg`;await upload('site',path,pendCapa);site.foto=path}
+    await run(sb.from('config').update({site}).eq('id',1));S.cfg.site=site;PUBDATA=null;close();render();toast('Página pública atualizada!',1);
   }else if(f.id==='fcfg'){
     lock(true);const row={prof:v('cp')||'Bruno',pix:v('cx'),whatsapp:v('cw').replace(/\D/g,'')||null};await run(sb.from('config').update(row).eq('id',1));Object.assign(S.cfg,row);close();render();toast('Salvo.',1);
   }
   }catch(err){console.error(err);busy=false;lock(false)}
 });
 
-/* =================== AGENDA PÚBLICA =================== */
+/* =====================================================================
+   CONFIGURAÇÃO DA PÁGINA PÚBLICA
+   Estes são os valores padrão. O professor preenche pelo app:
+   menu (⋯) → "Página pública". O que ainda começa com TODO_ nunca aparece
+   para o visitante: no lugar, ele vê "Pergunte pelo WhatsApp".
+   ===================================================================== */
+const SITE_DEFAULT={
+  proposta:'Aulas de beach tennis para todos os níveis no Jockey Club Uberaba, com o professor Bruno Lins.',
+  local:'Jockey Club Uberaba',
+  cidade:'Uberaba/MG',
+  mapa:'TODO_LINK_GOOGLE_MAPS',
+  exp_preco:'TODO_PRECO_EXPERIMENTAL',
+  exp_duracao:'TODO_DURACAO_EXPERIMENTAL',
+  exp_raquete:'TODO_RAQUETE_EMPRESTADA',
+  exp_levar:'TODO_O_QUE_LEVAR',
+  exp_resposta:'TODO_PRAZO_RESPOSTA',
+  preco_grupo:'TODO_PRECO_GRUPO',
+  preco_particular:'TODO_PRECO_PARTICULAR',
+  duracao_padrao:'TODO_DURACAO_PADRAO_MIN',
+  instagram:'brunolins_bt',
+  foto:'',
+  depoimentos:''
+};
+const SITE_FIELDS=[
+  ['proposta','Frase de apresentação','Aulas de beach tennis para todos os níveis…',true],
+  ['local','Local das aulas','Jockey Club Uberaba'],
+  ['cidade','Cidade','Uberaba/MG'],
+  ['mapa','Link do local no Google Maps','Cole aqui o link do Google Maps'],
+  ['exp_preco','Aula experimental: preço','Ex.: Gratuita, ou R$ 50'],
+  ['exp_duracao','Aula experimental: duração','Ex.: 1 hora'],
+  ['exp_raquete','Raquete na aula experimental','Ex.: Emprestamos raquete e bolinhas'],
+  ['exp_levar','O que levar e vestir','Ex.: roupa leve, boné, protetor solar e água'],
+  ['exp_resposta','Prazo para responder no WhatsApp','Ex.: até 24 horas'],
+  ['preco_grupo','Turma em grupo: a partir de','Ex.: R$ 200 por mês'],
+  ['preco_particular','Aula particular: a partir de','Ex.: R$ 100 por aula'],
+  ['duracao_padrao','Duração padrão das aulas, em minutos','Ex.: 60'],
+  ['instagram','Instagram (sem @)','brunolins_bt']];
+const isTodo=v=>v==null||String(v).trim()===''||/^TODO_/.test(String(v).trim());
+const siteCfg=s=>{const o={...SITE_DEFAULT};Object.entries(s||{}).forEach(([k,v])=>{if(v!=null&&String(v).trim()!=='')o[k]=v});return o};
+const faltando=s=>SITE_FIELDS.filter(([k])=>isTodo(s[k])).map(([,l])=>l);
+const sv=(s,k,alt)=>isTodo(s[k])?(alt||'Pergunte pelo WhatsApp'):s[k];
+const DABR=['dom','seg','ter','qua','qui','sex','sáb'],DNOME=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const durOf=(h,s)=>+(h.duracao||(isTodo(s.duracao_padrao)?0:parseInt(s.duracao_padrao,10)))||0;
+const fmtFaixa=(hora,dur)=>{if(!dur)return hora;const[a,b]=hora.split(':').map(Number),t=a*60+b+dur;return `${hora}–${pad(Math.floor(t/60)%24)}:${pad(t%60)}`};
+const nivelTxt=c=>c?`Nível ${c}${c==='D'?' · iniciante':c==='A'?' · avançado':''}`:'';
+const pubTxt=g=>({Misto:'Turma mista',Feminino:'Feminino',Masculino:'Masculino',Kids:'Kids',Adolescentes:'Adolescentes'})[g]||'';
+const diasTxt=d=>(d||[]).slice().sort((x,y)=>((x+6)%7)-((y+6)%7)).map(x=>DABR[x]).join(' + ');
+const zapTel=w=>{w=(w||'').replace(/\D/g,'');return w?(w.length<=11?'55'+w:w):''};
+const zapUrl=(w,t)=>`https://wa.me/${zapTel(w)}?text=${encodeURIComponent(t)}`;
+const pinIco='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;vertical-align:-3px"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+const igIco='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;vertical-align:-3px"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>';
+const fotoUrl=s=>s.foto?`${SB_URL}/storage/v1/object/public/site/${encodeURI(s.foto)}`:'';
+
+let PUBDATA=null;
+async function pubData(){if(PUBDATA)return PUBDATA;const{data,error}=await sb.rpc('agenda_publica');if(error||!data)throw error||new Error('sem dados');PUBDATA=data;return data}
+
+function localLine(s){return `<p class="loc">${pinIco} <span><b>${esc(s.local)}</b> · ${esc(s.cidade)}</span>${isTodo(s.mapa)?'':` <a href="${/^https:\/\//.test(s.mapa)?esc(s.mapa):'#'}" target="_blank" rel="noopener">Ver no mapa</a>`}</p>`}
+function depoimentosHtml(s){const ls=String(s.depoimentos||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!ls.length)return '';
+  return `<div class="card"><h3 style="font-size:24px;margin-bottom:8px">O que dizem os alunos</h3>${ls.map(l=>{const[t,n]=l.split(/\s+[—–-]\s+(?=[^—–-]+$)/);return `<blockquote class="dep"><p>“${esc(t)}”</p>${n?`<cite>${esc(n)}</cite>`:''}</blockquote>`}).join('')}</div>`}
+function contatoHtml(s,w,prof){return `<div class="card"><h3 style="font-size:24px">Fale com o professor ${esc(prof)}</h3><div class="row" style="margin-top:10px">${w?`<a class="btn wa" target="_blank" rel="noopener" href="${zapUrl(w,geralMsg(prof))}">WhatsApp</a>`:''}${isTodo(s.instagram)?'':`<a class="btn" target="_blank" rel="noopener" href="https://instagram.com/${encodeURIComponent(String(s.instagram).replace(/^@/,''))}">${igIco} @${esc(String(s.instagram).replace(/^@/,''))}</a>`}</div></div>`}
+const geralMsg=prof=>`Olá, professor ${prof}! Quero marcar uma aula experimental de beach tennis.\nMeu nome é: \nNível (se já joga): \nDias e horários que prefiro: `;
+function faqHtml(){const it=[['Se chover, a aula acontece?','Com chuva forte, raio ou quadra sem condição, o professor cancela pelo app e todos são avisados. Aula cancelada nunca é perdida: vira reposição ou crédito.'],
+  ['Como funciona a reposição?','Quem avisa a falta pelo app com pelo menos 3 horas de antecedência pode repor a aula em até 30 dias, em uma turma com vaga. O próprio aluno marca a reposição pelo app.'],
+  ['Como é o pagamento?','Cada aluno tem seu plano e valor. O pagamento é feito direto ao professor, por Pix ou em dinheiro, e o comprovante é enviado pelo app.'],
+  ['Posso cancelar?','Pode, quando quiser e sem multa. O cancelamento vale a partir do mês seguinte.']];
+  return `<div class="card"><h3 style="font-size:24px;margin-bottom:6px">Dúvidas frequentes</h3>${it.map(([q,r])=>`<details class="faq"><summary>${q}</summary><p>${r}</p></details>`).join('')}<button class="btn" data-a="regras" style="margin-top:10px">Ler o regulamento completo</button></div>`}
+
+/* ---------- página inicial (visitante) ---------- */
+function homeHero(){
+  const d=PUBDATA,s=siteCfg(d&&d.site),w=d&&d.whatsapp,prof=(d&&d.prof)||'Bruno',f=fotoUrl(s);
+  return `<section class="card home">
+    <div class="capa">${f?`<img src="${esc(f)}" alt="Aula de beach tennis com o professor ${esc(prof)}">`:`<div class="capa-ph"><img src="logo.webp" alt="" width="120" height="120"><span>Beach tennis em ${esc(String(s.cidade).split('/')[0])}</span></div>`}</div>
+    <div class="home-tx"><h2>Aulas de beach tennis</h2><p class="prop">${esc(s.proposta)}</p>${localLine(s)}
+    <a class="btn pri big" href="./?agenda">Ver horários e marcar aula experimental</a>
+    ${w?`<a class="btn wa big" target="_blank" rel="noopener" href="${zapUrl(w,geralMsg(prof))}">Chamar no WhatsApp</a>`:''}
+    ${isTodo(s.instagram)?'':`<a class="ig" target="_blank" rel="noopener" href="https://instagram.com/${encodeURIComponent(String(s.instagram).replace(/^@/,''))}">${igIco} @${esc(String(s.instagram).replace(/^@/,''))}</a>`}</div>
+  </section>${depoimentosHtml(s)}`;
+}
+
+/* ---------- agenda pública ---------- */
 async function agendaPublica(){
   PUB=true;
-  $('#app').innerHTML=`<header><div class="in">${ball(64)}<div><h1>B Lins BT</h1><p>Agenda de horários · beach tennis</p></div></div></header><main><p class="mut">Carregando horários…</p></main>`;
-  const{data,error}=await sb.rpc('agenda_publica');
-  if(error||!data){$('main').innerHTML='<div class="card"><p>Não consegui carregar a agenda agora. Tente de novo em instantes.</p></div>';return}
-  const hs=data.horarios||[],prof=data.prof||'Bruno',w=(data.whatsapp||'').replace(/\D/g,''),tel=w.length<=11?'55'+w:w;
-  const DN=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
-  const gTxt=h=>h.genero?h.genero.toLowerCase():'';
-  const msg=h=>`Olá, professor ${prof}! Vi na agenda ${h.tipo==='livre'?'o horário':'a vaga'} de ${h.dias.map(x=>DN[x].toLowerCase()).join(' e ')} às ${h.hora}${h.categoria||h.genero?' ('+[h.categoria?'nível '+h.categoria:'',gTxt(h)].filter(Boolean).join(', ')+')':''} e quero marcar uma aula experimental de beach tennis. Meu nome é `;
-  const card=(d,h)=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:8px"><span class="av" style="border-radius:12px">${esc(h.hora.slice(0,2))}h</span><span class="sp" style="min-width:150px"><b>${esc(h.hora)} · ${h.tipo==='livre'?'Horário livre':'Vaga disponível'}${catBadge(h.categoria)}${h.genero?` <span class="chip mid">${esc(h.genero)}</span>`:''}</b><span class="mut">${h.tipo==='livre'?'Aula experimental, particular ou nova turma':`Turma ${esc(h.nome)} · ${h.vagas_livres} vaga${h.vagas_livres>1?'s':''}`}${h.quadra?' · '+esc(h.quadra):''}</span></span>${w?`<a class="btn sm pri" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(msg(h))}">${h.tipo==='livre'?'Quero este horário':'Quero esta vaga'}</a>`:''}</div>`;
+  $('#app').innerHTML=`<header><div class="in">${ball(76)}<div><h1>B Lins BT</h1><p>Agenda de horários · beach tennis</p></div></div></header><main class="pubmain"><p class="mut">Carregando horários…</p></main>`;
+  let data;try{data=await pubData()}catch(e){$('main').innerHTML='<div class="card"><p>Não consegui carregar a agenda agora. Tente de novo em instantes.</p></div>';return}
+  const hs=data.horarios||[],prof=data.prof||'Bruno',w=data.whatsapp||'',s=siteCfg(data.site),comAula=new Set(data.dias_com_aula||[]);
+  const msg=h=>{const dur=durOf(h,s);return `Olá, professor ${prof}! Vi na agenda ${h.tipo==='livre'?'o horário livre':'a vaga'} de ${diasTxt(h.dias)}, ${fmtFaixa(h.hora,dur)}${h.quadra?', '+h.quadra:''}${h.tipo==='turma'?' ('+(/^turma/i.test(h.nome)?h.nome:'turma '+h.nome)+')':''}${h.categoria||h.genero?' — '+[nivelTxt(h.categoria),pubTxt(h.genero)].filter(Boolean).join(', '):''} e quero marcar uma aula experimental.\nMeu nome é: `};
+  const card=h=>{const dur=durOf(h,s),lv=h.tipo==='livre';
+    return `<div class="pcard"><div class="ptime"><b>${esc(fmtFaixa(h.hora,dur))}</b><span>${esc(diasTxt(h.dias))}</span></div>
+    <div class="pinfo"><b>${lv?'Horário livre':esc(h.nome)}${catBadge(h.categoria)}</b>
+    <span class="pdesc">${esc([nivelTxt(h.categoria),pubTxt(h.genero)].filter(Boolean).join(' · ')||(lv?'Aberto':''))}</span>
+    <span class="mut">${lv?'Sem turma neste horário: pode ser sua aula experimental, uma aula particular ou o começo de uma nova turma.':`${h.vagas_livres} vaga${h.vagas_livres>1?'s':''} disponíve${h.vagas_livres>1?'is':'l'}`}${h.quadra?' · '+esc(h.quadra):''}</span></div>
+    ${w?`<a class="btn pri pbtn" target="_blank" rel="noopener" href="${zapUrl(w,msg(h))}">Quero este horário</a>`:''}</div>`};
   let fN='',fG='';
-  const draw=()=>{const ok=h=>(!fN||h.categoria===fN)&&(!fG||!h.genero||h.genero===fG||h.genero==='Misto');
-    const dias=[1,2,3,4,5,6,0].map(d=>{const l=hs.filter(h=>(h.dias||[]).includes(d)&&ok(h)).sort((x,y)=>x.hora.localeCompare(y.hora));return l.length?`<div class="card"><h3 style="font-size:22px">${DN[d]}</h3><div class="list">${l.map(h=>card(d,h)).join('')}</div></div>`:''}).join('');
-    $('#pubdias').innerHTML=dias||(hs.length?'<div class="card"><p>Nenhum horário com esse filtro. Tente outro nível ou chame no WhatsApp.</p></div>':'');
-    document.querySelectorAll('[data-fn]').forEach(b=>b.classList.toggle('pri',b.dataset.fn===fN));document.querySelectorAll('[data-fg]').forEach(b=>b.classList.toggle('pri',b.dataset.fg===fG))};
-  const filtros=hs.length?`<div class="card"><b>Filtrar</b><div class="row" style="gap:6px;margin-top:8px"><span class="mut" style="width:3.5em">Nível</span>${[['','Todos'],['D','D'],['C','C'],['B','B'],['A','A']].map(([v,l])=>`<button class="btn sm" data-fn="${v}">${l}</button>`).join('')}</div><div class="row" style="gap:6px;margin-top:6px"><span class="mut" style="width:3.5em">Para</span>${[['','Todos'],['Feminino','Feminino'],['Masculino','Masculino'],['Kids','Kids']].map(([v,l])=>`<button class="btn sm" data-fg="${v}">${l}</button>`).join('')}</div></div>`:'';
-  const geral=`Olá, professor ${prof}! Vi a agenda de horários e quero marcar uma aula experimental de beach tennis. Meu nome é `;
-  $('main').innerHTML=`<div class="card hero"><h2 style="font-size:34px">Venha jogar beach tennis!</h2><p style="margin:8px 0 0">Estes são os horários com vaga com o professor ${esc(prof)}. Escolha um e chame no WhatsApp para marcar sua <b>aula experimental</b>.</p>${w?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(geral)}" style="margin-top:12px;background:#25d366;border-color:#25d366;color:#fff;width:100%;justify-content:center">Marcar aula experimental no WhatsApp</a>`:''}</div>
-  ${filtros}<div id="pubdias"></div>
-  ${hs.length?'':'<div class="card"><p>No momento todos os horários estão ocupados. Chame no WhatsApp para entrar na lista de espera.</p>'+(w?`<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent('Olá, professor '+prof+'! Quero fazer aula de beach tennis. Pode me avisar quando abrir um horário?')}">Chamar no WhatsApp</a>`:'')+'</div>'}
-  <p class="mut">Níveis: ${catBadge('D')} iniciante ${catBadge('C')} ${catBadge('B')} ${catBadge('A')} avançado</p>
-  <p style="margin-top:18px">Já é aluno? <a href="./" style="color:var(--sea);font-weight:700">Entrar no app</a></p>`;
-  draw();$('main').addEventListener('click',e=>{const b=e.target.closest('[data-fn],[data-fg]');if(!b)return;if(b.dataset.fn!==undefined)fN=b.dataset.fn;if(b.dataset.fg!==undefined)fG=b.dataset.fg;draw()});
+  const ok=h=>(!fN||h.categoria===fN)&&(!fG||(fG==='Kids'?h.genero==='Kids':(h.genero===fG||h.genero==='Misto')));
+  const draw=()=>{
+    const any=hs.some(ok),filtrando=fN||fG;
+    const dias=[1,2,3,4,5,6,0].map(d=>{const l=hs.filter(h=>(h.dias||[]).includes(d)&&ok(h)).sort((x,y)=>x.hora.localeCompare(y.hora));
+      if(l.length)return `<div class="card pday"><h3>${DNOME[d]}</h3>${l.map(card).join('')}</div>`;
+      if(filtrando)return '';
+      return `<div class="card pday vazio"><h3>${DNOME[d]}</h3><p class="mut">${comAula.has(d)?'Sem vagas abertas no momento.':'Sem aulas neste dia.'}</p></div>`}).join('');
+    $('#pubdias').innerHTML=any||!filtrando?dias:`<div class="card"><p style="margin:0 0 10px"><b>Nenhum horário com esse filtro.</b> Pode ser que um horário novo sirva para você.</p><div class="row"><button class="btn" data-clear="1">Limpar filtros</button>${w?`<a class="btn wa" target="_blank" rel="noopener" href="${zapUrl(w,geralMsg(prof))}">Perguntar no WhatsApp</a>`:''}</div></div>`;
+    document.querySelectorAll('[data-fn]').forEach(b=>{b.classList.toggle('pri',b.dataset.fn===fN);b.setAttribute('aria-pressed',b.dataset.fn===fN)});
+    document.querySelectorAll('[data-fg]').forEach(b=>{b.classList.toggle('pri',b.dataset.fg===fG);b.setAttribute('aria-pressed',b.dataset.fg===fG)})};
+  const linhaExp=(k,l)=>`<div class="xrow"><span>${l}</span><b>${esc(sv(s,k))}</b></div>`;
+  const precos=isTodo(s.preco_grupo)&&isTodo(s.preco_particular)?`<p style="margin:6px 0 0"><b>Valores e planos pelo WhatsApp.</b> Cada aluno tem seu plano: mensalidade, pacote de aulas ou aula avulsa.</p>`
+    :`${linhaExp('preco_grupo','Turma em grupo')}${linhaExp('preco_particular','Aula particular')}<p class="mut" style="margin:6px 0 0">Planos de mensalidade, pacote ou aula avulsa. Detalhes pelo WhatsApp.</p>`;
+  $('main').innerHTML=`<div class="card hero"><h2 style="font-size:34px">Agenda de horários</h2><p style="margin:6px 0 0">${esc(s.proposta)}</p>${localLine(s)}</div>
+  <div class="pgrid2">
+  <div class="card"><h3 style="font-size:24px">Aula experimental</h3>
+    ${linhaExp('exp_preco','Preço')}${linhaExp('exp_duracao','Duração')}${linhaExp('exp_raquete','Raquete')}${linhaExp('exp_levar','O que levar')}
+    <ol class="passos"><li>Escolha um horário abaixo e toque em <b>Quero este horário</b>.</li><li>Mande a mensagem que abre no WhatsApp.</li><li>O professor confirma pelo WhatsApp${isTodo(s.exp_resposta)?'':' em '+esc(s.exp_resposta)}. A aula só fica marcada depois dessa confirmação.</li></ol></div>
+  <div class="card"><h3 style="font-size:24px">Valores</h3>${precos}</div>
+  </div>
+  <div class="card"><b>Filtrar horários</b>
+    <div class="frow"><span class="mut">Nível</span>${[['','Todos'],['D','D · iniciante'],['C','C'],['B','B'],['A','A · avançado']].map(([v,l])=>`<button class="btn" data-fn="${v}">${l}</button>`).join('')}</div>
+    <div class="frow"><span class="mut">Para</span>${[['','Todos'],['Feminino','Feminino'],['Masculino','Masculino'],['Kids','Kids']].map(([v,l])=>`<button class="btn" data-fg="${v}">${l}</button>`).join('')}</div>
+    <p class="mut" style="margin:10px 0 0">Níveis do beach tennis: ${catBadge('D')} iniciante, ${catBadge('C')}, ${catBadge('B')} e ${catBadge('A')} avançado. <b>Grade semanal:</b> os horários se repetem toda semana.</p></div>
+  <div id="pubdias" class="pgrid2"></div>
+  ${faqHtml()}
+  ${contatoHtml(s,w,prof)}
+  <p style="margin-top:6px">Já é aluno? <a href="./" style="color:var(--sea);font-weight:700">Entrar no app</a></p>`;
+  draw();
+  $('main').addEventListener('click',e=>{const b=e.target.closest('[data-fn],[data-fg],[data-clear]');if(!b)return;if(b.dataset.clear){fN='';fG=''}if(b.dataset.fn!==undefined)fN=b.dataset.fn;if(b.dataset.fg!==undefined)fG=b.dataset.fg;draw()});
 }
+
+/* ---------- configurações da página pública (professor) ---------- */
+let pendCapa;
+function fSite(){pendCapa=undefined;const s=siteCfg(S.cfg.site);
+  return `<div class="row"><h2>Página pública</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <p class="mut">O que o visitante vê na página inicial e na agenda. Campo vazio aparece para ele como "Pergunte pelo WhatsApp". Não preencha nada que não seja verdade hoje.</p>
+  <form id="fsite">${SITE_FIELDS.map(([k,l,ph,big])=>`<label for="s_${k}">${l}</label>${big?`<textarea id="s_${k}" rows="2" placeholder="${esc(ph)}">${esc(isTodo(s[k])?'':s[k])}</textarea>`:`<input id="s_${k}" value="${esc(isTodo(s[k])?'':s[k])}" placeholder="${esc(ph)}">`}`).join('')}
+  <label>Foto de capa (você dando aula, a quadra…)</label>${s.foto?`<img src="${esc(fotoUrl(s))}" alt="Foto de capa atual" style="max-width:100%;border-radius:12px;margin:6px 0">`:''}<label for="s_foto" class="btn" style="display:inline-flex;align-items:center;margin:0;font-weight:600">${s.foto?'Trocar foto':'Escolher foto'}</label><input id="s_foto" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"><img id="s_fotop" alt="" style="display:none;max-width:100%;border-radius:12px;margin-top:8px">
+  <label for="s_depoimentos">Depoimentos de alunos <span class="mut">(um por linha: texto — nome. Só publique com autorização do aluno.)</span></label><textarea id="s_depoimentos" rows="3" placeholder="Melhor aula da cidade, evoluí muito! — Camila">${esc(s.depoimentos||'')}</textarea>
+  <button class="btn pri" style="width:100%;margin-top:16px">Salvar</button></form>`}
+function pendenciasHtml(){const s=siteCfg(S.cfg.site),f=faltando(s),pub=S.turmas.filter(t=>t.publico),semPub=pub.filter(t=>!t.publico_alvo).length,semDur=isTodo(s.duracao_padrao)?pub.filter(t=>!t.duracao).length:0;
+  const it=[...f.map(x=>esc(x)),semPub?`Público (feminino, masculino, kids ou misto) em ${semPub} horário(s) da agenda pública`:'',semDur?`Duração em ${semDur} horário(s), ou a duração padrão`:'',s.foto?'':'Foto de capa'].filter(Boolean);
+  return it.length?`<details style="margin-top:10px"><summary><b style="color:var(--coral)">Falta preencher: ${it.length} item(ns)</b></summary><ul style="margin:6px 0 0;padding-left:20px">${it.map(x=>`<li>${x}</li>`).join('')}</ul><button class="btn sm pri" data-a="site" style="margin-top:8px">Preencher agora</button></details>`:'<p class="mut" style="margin:8px 0 0">Página pública completa.</p>'}
 
 /* =================== INÍCIO =================== */
 async function start(){
   const{data:{session}}=await sb.auth.getSession();
-  if(!session){me=null;render();return}
+  if(!session){me=null;render();pubData().then(()=>{const e=$('#ue');if(!me&&!PUB&&(!e||!e.value))render()}).catch(()=>{});return}
   $('#app').innerHTML=`<header><div class="in">${ball(52)}<div><h1>B Lins BT</h1><p>Carregando…</p></div></div></header>`;
   let p=null;for(let i=0;i<4&&!p;i++){const r=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();p=r.data;if(!p)await new Promise(r=>setTimeout(r,700))}
   if(!p){toast('Não encontrei sua conta. Saia e entre de novo.');me=null;render();return}
