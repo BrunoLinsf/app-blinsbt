@@ -615,7 +615,7 @@ function vAuth(){
 }
 
 /* ---------- cadastro de aluno (adulto ou filho) ---------- */
-const RAQ=['Ainda não tenho','Adidas','Babolat','Drop Shot','Head','Heroe\'s','Kona','Mormaii','Quicksand','Sexy Brand','Shark','Vision','Wilson','Outra marca'];
+const RAQ=['Ainda não tenho','Adidas','Ama','Camewin','Drop Shot','Head','Heroe\'s','Kona','Mormaii','Quicksand','Sexy Brand','Shark','Vision','Wilson','Outra marca'];
 let pendPerfil;
 function fCad(){
   pendPerfil=undefined;
