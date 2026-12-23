@@ -20,7 +20,7 @@ const logoSrc=()=>'logo.webp';
 const ini=n=>n.split(' ').map(w=>w[0]).slice(0,2).join('');
 const first=n=>n.split(' ')[0];
 
-let S,ses=null,view='hoje',day=TODAY,mes=mesOf(TODAY),aview='inicio';
+let S,ses=null,view='hoje',day=TODAY,mes=mesOf(TODAY),aview='aulas';
 const A=id=>S.alunos.find(a=>a.id===id);
 const T=id=>S.turmas.find(t=>t.id===id);
 const tName=t=>`${t.dias.map(d=>DIAS[d]).join('/')} ${t.hora}`;
@@ -30,7 +30,7 @@ const RANKC={A:4,B:3,C:2,D:1};
 const catAluno=a=>{let best='';(a.turmas||[]).forEach(id=>{const t=T(id);if(t&&t.categoria&&(RANKC[t.categoria]||0)>(RANKC[best]||0))best=t.categoria});return best};
 const turmasDia=d=>{const wd=pd(d).getDay();return S.turmas.filter(t=>t.dias.includes(wd)&&t.tipo!=='livre').sort((a,b)=>a.hora.localeCompare(b.hora))};
 function repostas(){const s=new Set();for(const uk in S.rep){s.add(S.rep[uk]+'|'+uk.split('|')[2])}return s}
-function stats(sid,pref=''){let p=0,f=0,last=null;const rp=repostas();for(const k in S.att){if(pref&&!k.startsWith(pref))continue;if(S.sess[k]!=='ok')continue;const v=S.att[k][sid];if(v===1){p++;const d=k.slice(0,10);if(!last||d>last)last=d}else if((v===0||v===2)&&!rp.has(k+'|'+sid))f++}return{p,f,last,freq:p+f?Math.round(100*p/(p+f)):0}}
+function stats(sid,pref=''){let p=0,f=0,last=null;const rp=repostas();for(const k in S.att){if(pref&&!k.startsWith(pref))continue;if(S.sess[k]!=='ok')continue;const v=S.att[k][sid];if(v===1){p++;const d=k.slice(0,10);if(!last||d>last)last=d}else if((v===0||v===2||v===4)&&!rp.has(k+'|'+sid))f++}return{p,f,last,freq:p+f?Math.round(100*p/(p+f)):0}}
 function cobr(a,m){
   const ps=S.pays.filter(p=>p.sid===a.id&&p.mes===m),pago=ps.filter(p=>p.status!=='analise').reduce((s,p)=>s+p.valor,0),anal=ps.filter(p=>p.status==='analise').length;
   if(a.tipo==='pacote')return{due:0,pago,falta:0,anal,st:anal?'analise':a.creditos<=1?'renovar':'ok'};
@@ -43,7 +43,7 @@ function valorEm(a,m){const ps=(a.precos||[]).filter(x=>x.desde<=m).sort((x,y)=>
 const idade=a=>{if(!a.nasc)return 99;const d=pd(a.nasc),t=pd(TODAY);let n=t.getFullYear()-d.getFullYear();if(t.getMonth()<d.getMonth()||(t.getMonth()===d.getMonth()&&t.getDate()<d.getDate()))n--;return n};
 const menor=a=>idade(a)<18;
 function pendRep(sid,ate=TODAY){const usados=repostas(),out=[],a=A(sid);
-  for(const k in S.att){const d=k.slice(0,10);if(S.att[k][sid]!==2||S.sess[k]==='cancelada')continue;if(d>=ate||d<addD(ate,-30))continue;if(usados.has(k+'|'+sid))continue;out.push(k)}
+  for(const k in S.att){const d=k.slice(0,10);const v=S.att[k][sid];if(!(v===2||(v===4&&ocupada(k,sid)))||S.sess[k]==='cancelada')continue;if(d<addD(ate,-30))continue;if(usados.has(k+'|'+sid))continue;out.push(k)}
   for(const k in S.sess){if(S.sess[k]!=='cancelada'||out.includes(k)||!a)continue;const inf=(S.sessInfo||{})[k]||{};if(inf.repoe===false)continue;const d=k.slice(0,10);if(a.turmas.includes(k.slice(11))&&d>=addD(ate,-30)&&!usados.has(k+'|'+sid))out.push(k)}
   return out.sort()}
 const motivoOf=k=>((S.sessInfo||{})[k]||{}).motivo||'';
@@ -60,6 +60,7 @@ const ICO={
   painel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8v10H3z"/></svg>',
   evol:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></svg>',
+  perfil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   medal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="15" r="6"/><path d="M8 3l2 6M16 3l-2 6"/></svg>'};
 const ball=s=>`<img src="${logoSrc()}" width="${s+12}" height="${s+12}" alt="Logo" style="flex:none;border-radius:50%">`;
 
@@ -79,7 +80,7 @@ function vHoje(){
     const outros=S.alunos.filter(a=>a.ativo&&!ids.includes(a.id)).sort((a,b)=>a.nome.localeCompare(b.nome));
     const comRep=outros.map(a=>({a,r:pendRep(a.id,day)})).filter(x=>x.r.length),semRep=outros.filter(a=>!comRep.some(x=>x.a===a));
     return `<section class="card turma"><div class="row"><div><h2>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</h2><div class="mut">${esc(t.quadra)} · ${ids.length}/${t.vagas} alunos</div></div><span class="sp"></span>${canc?`<span class="chip bad">Cancelada${motivoOf(k)?' · '+esc(motivoOf(k)):''}</span>`:`<span class="big" style="font-size:32px">${pres}<span class="mut" style="font-size:18px"> presentes</span></span>`}</div>
-    ${canc?'':`<div class="ppl">${ids.map(i=>{const a=A(i),v=rec[i];return `<button class="p s${v??'x'}" data-a="mark" data-k="${k}" data-s="${i}">${esc(a.nome)}<small>${S.rep[k+'|'+i]?`Repondo ${fmtD(S.rep[k+'|'+i].slice(0,10))}`:v===3?'Reposição marcada':v===1?'Presente':v===0?'Faltou':v===2?'Avisou que falta':a.turmas.includes(t.id)?'Toque para marcar':'Aula extra'}</small></button>`}).join('')}</div>
+    ${canc?'':`<div class="ppl">${ids.map(i=>{const a=A(i),v=rec[i];return `<button class="p s${v??'x'}" data-a="mark" data-k="${k}" data-s="${i}">${esc(a.nome)}<small>${S.rep[k+'|'+i]?`Repondo ${fmtD(S.rep[k+'|'+i].slice(0,10))}`:v===3?'Reposição marcada':v===1?'Presente':v===0?'Faltou':v===2?'Avisou no prazo':v===4?(ocupada(k,i)?'Liberou a vaga · ocupada':'Liberou a vaga'):a.turmas.includes(t.id)?'Toque para marcar':'Aula extra'}</small></button>`}).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="btn sm pri" data-a="allpres" data-k="${k}">Todos presentes</button><span class="mut">Depois toque só em quem faltou.</span></div>`}
     <div class="row" style="margin-top:12px">${canc?'':`<select data-a="addsess" data-k="${k}" aria-label="Adicionar aluno nesta aula" style="flex:1;min-width:180px"><option value="">+ Colocar aluno de reposição ou extra…</option>${comRep.length?`<optgroup label="Com reposição pendente">${comRep.map(({a,r})=>`<option value="${a.id}">${esc(a.nome)} — repõe ${fmtD(r[0].slice(0,10))}</option>`).join('')}</optgroup>`:''}<optgroup label="Outros alunos (aula extra)">${semRep.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join('')}</optgroup></select>`}
     <button class="btn sm ${canc?'':'warn'}" data-a="${canc?'descancel':'cancel'}" data-k="${k}">${canc?'Desfazer cancelamento':'Cancelar aula'}</button></div></section>`;
@@ -122,14 +123,16 @@ function fRelato(a,c){
 let busca='',filtro='ativos';
 const idadeTxt=a=>a.nasc?`${idade(a)} anos`:'';
 function vAlunos(){
+  if(alView==='grade')return vGrade();
   const q=busca.toLowerCase(),pend=S.alunos.filter(a=>a.status==='pendente');
   const list=S.alunos.filter(a=>a.status!=='pendente'&&(filtro==='ativos'?a.ativo:!a.ativo)&&a.nome.toLowerCase().includes(q)).sort((a,b)=>a.nome.localeCompare(b.nome));
   return `${pend.length?`<div class="card" style="border:2px solid var(--coral)"><h3 style="font-size:22px">Novos cadastros: ${pend.length}</h3><p class="mut" style="margin:2px 0 6px">Defina turma, plano e valor para liberar o aluno.</p><div class="list">${pend.map(a=>`<button class="it" data-a="aluno" data-id="${a.id}"><span class="av">${esc(ini(a.nome))}</span><span class="sp"><b>${esc(a.nome)}</b><span class="mut">${esc([idadeTxt(a),a.nivel,a.horarios].filter(Boolean).join(' · '))}</span></span><span class="chip mid">Aprovar</span></button>`).join('')}</div></div>`:''}
+  <div class="row" style="margin-bottom:10px"><button class="btn sm pri" data-a="alv" data-v="lista">Lista de alunos</button><button class="btn sm" data-a="alv" data-v="grade">Grade do mês</button></div>
   <div class="row" style="margin-bottom:12px"><input id="busca" placeholder="Buscar aluno" value="${esc(busca)}" style="flex:1;min-width:160px"><select id="filtro" style="width:auto"><option value="ativos" ${filtro==='ativos'?'selected':''}>Ativos (${S.alunos.filter(a=>a.ativo).length})</option><option value="inativos" ${filtro!=='ativos'?'selected':''}>Inativos (${S.alunos.filter(a=>a.status==='inativo').length})</option></select><button class="btn pri" data-a="newaluno">+ Novo aluno</button></div>
   <div class="card list">${list.map(a=>{const s=stats(a.id);return `<button class="it" data-a="aluno" data-id="${a.id}"><span class="av">${esc(ini(a.nome))}</span><span class="sp"><b>${esc(a.nome)}</b><span class="mut">${a.turmas.map(t=>T(t)?tName(T(t)):'').filter(Boolean).join(' + ')||'Sem turma'} · ${esc(plano(a))}</span></span><span class="chip ${s.freq>=80?'ok':s.freq<60?'bad':''}">${s.freq}%</span></button>`}).join('')||'<p class="mut">Nenhum aluno aqui ainda. Mande o link do app para seus alunos se cadastrarem.</p>'}</div>`;
 }
 function infoCadastro(a){
-  const c=S.profs[a.conta_id]||{},it=[['Idade',idadeTxt(a)],['Instagram',a.instagram],['Raquete',a.raquete],['Tempo de jogo',a.tempo_jogo],['Objetivo',a.objetivo],['Horários que prefere',a.horarios],['Camiseta',a.camiseta],['Contato de emergência',a.emergencia],['Saúde',a.saude],['Como conheceu',a.como_conheceu]].filter(x=>x[1]);
+  const c=S.profs[a.conta_id]||{},it=[['Idade',idadeTxt(a)],['Instagram',a.instagram],['Raquete',a.raquete],['Tempo de jogo',a.tempo_jogo],['Objetivo',a.objetivo],['Pode treinar',prefTxt(a)],['Horários que prefere (texto)',a.horarios],['Camiseta',a.camiseta],['Contato de emergência',a.emergencia],['Saúde',a.saude],['Como conheceu',a.como_conheceu]].filter(x=>x[1]);
   return `<div class="card" style="margin-top:12px">${a.foto?`<img data-sb="fotos" data-sp="${esc(a.foto)}" alt="Foto de ${esc(a.nome)}" style="width:84px;height:84px;border-radius:50%;object-fit:cover;float:right;margin-left:10px">`:''}
   <b>Conta de acesso</b><div class="mut">${c.id===me.id?'Cadastrado por você':`${esc(c.nome||'')} · ${esc(c.email||'')} · ${esc(c.tel||'')}`}</div>
   <div class="mut">Regulamento: ${c.aceite_regras?'aceito em '+fmtD(c.aceite_regras.slice(0,10)):'—'} · Uso de imagem: <b>${c.aceite_imagem?'autorizado':'não autorizado'}</b></div>
@@ -258,55 +261,6 @@ function gam(a){
   const xp=s.p*10+M.filter(m=>m[1]).length*50+cq.reduce((x,c)=>x+(XPC[c.col]||30),0)+nRel*40;
   const lv=xp<200?['Bronze',200]:xp<400?['Prata',400]:xp<700?['Ouro',700]:['Diamante',xp];
   return{s,M,xp,lv,streak};
-}
-function vAluno(){
-  const a=A(ses.id),g=gam(a);
-  let body='';
-  if(aview==='inicio'){
-    const prox=[];for(let i=0;i<21&&prox.length<4;i++){const d=addD(TODAY,i);for(const t of turmasDia(d))if(a.turmas.includes(t.id))prox.push({d,t})}
-    repMarcadas(a.id).forEach(k=>{const t=T(k.slice(11));if(t)prox.push({d:k.slice(0,10),t,rep:1})});prox.sort((x,y)=>(x.d+x.t.hora).localeCompare(y.d+y.t.hora));
-    const c=cobr(a,mesOf(TODAY));
-    body=`<div class="card hero"><div class="row"><div><div class="mut">Olá,</div><h2 style="font-size:36px">${esc(first(a.nome))}</h2><div class="mut">${esc(a.nivel)} · ${g.s.freq}% de frequência</div></div><span class="sp"></span><div style="text-align:right"><div class="big">${g.xp}</div><div class="mut">XP · nível ${g.lv[0]}</div></div></div></div>
-    ${(()=>{const r=pendRep(a.id);return r.length?`<div class="card"><h3 style="font-size:22px">Reposições disponíveis: ${r.length}</h3>${r.map(k=>`<div class="row" style="padding:6px 0"><span class="sp">Aula de ${fmtD(k.slice(0,10))}${S.sess[k]==='cancelada'?` <span class="mut">(cancelada${motivoOf(k)?': '+esc(motivoOf(k).toLowerCase()):''})</span>`:''}<br><span class="mut">Repor até ${fmtD(addD(k.slice(0,10),30))}</span></span><button class="btn sm pri" data-a="marcarep" data-k="${k}">Marcar reposição</button></div>`).join('')}<p class="mut" style="margin:6px 0 0">Escolha uma aula com vaga nos próximos 14 dias.</p></div>`:''})()}
-    ${(()=>{const f=S.conq.filter(c=>c.sid===a.id&&c.data>=addD(TODAY,-30)&&!(S.relatos||[]).some(r=>r.conq===c.id));return f.map(c=>`<div class="card" style="border:2px solid var(--sea)"><h3 style="font-size:22px">Como foi o ${esc(c.camp)}?</h3><p style="margin:6px 0 10px">Conte em 30 segundos o que funcionou e o que travou. O professor responde com um plano de treino para você. Vale 40 pontos.</p><button class="btn pri" data-a="relato" data-c="${c.id}">Contar como foi</button></div>`).join('')})()}
-    <div class="card"><h3 style="font-size:22px">Próximas aulas</h3><div class="list">${prox.slice(0,6).map(({d,t,rep})=>{const k=d+'|'+t.id,v=(S.att[k]||{})[a.id],canc=S.sess[k]==='cancelada';return `<div class="it" style="display:flex"><span class="sp"><b>${fmtD(d)} · ${t.hora}${rep?' <span class="chip ok">Reposição</span>':''}</b><span class="mut">${esc(t.nivel)}${t.categoria?' · nível '+t.categoria:''} · ${esc(t.quadra||'')}${canc&&motivoOf(k)?' · '+esc(motivoOf(k)):''}</span></span>${canc?'<span class="chip bad">Cancelada</span>':v===3?`<button class="btn sm" data-a="desmarcarep" data-k="${k}">Desmarcar</button>`:v===2?`<button class="btn sm" data-a="aviso" data-k="${k}">Desfazer aviso</button>`:v===1?'<span class="chip ok">Presente</span>':`<button class="btn sm warn" data-a="aviso" data-k="${k}">Não vou</button>`}</div>`}).join('')||'<p class="mut">Nenhuma aula marcada.</p>'}</div></div>
-    <div class="card"><div class="row"><h3 style="font-size:22px">Pagamento de ${fmtM(mesOf(TODAY)).toLowerCase()}</h3><span class="sp"></span>${CH[c.st]}</div>
-    <p class="mut" style="margin:6px 0">${esc(plano(a))}${c.falta?` · em aberto ${brl(c.falta)}`:''}</p>
-    ${c.falta?`<div class="row"><span>Pix: <b>${esc(S.cfg.pix)}</b></span><button class="btn sm" data-a="copypix">Copiar chave</button></div>${c.anal?'':'<button class="btn pri" data-a="sendcomp" style="margin-top:10px;width:100%">Já paguei: enviar comprovante</button>'}`:''}
-    ${c.anal?'<p class="mut" style="margin:8px 0 0">Seu comprovante foi enviado. O professor vai conferir e confirmar.</p>':''}
-    <details style="margin-top:8px"><summary class="mut">Histórico</summary>${S.pays.filter(p=>p.sid===a.id).sort((x,y)=>y.data.localeCompare(x.data)).map(p=>`<div class="row" style="padding:6px 0"><span>${fmtD(p.data)} · ${esc(p.ref)}${p.status==='analise'?' <span class="chip mid">Em análise</span>':''}</span><span class="sp"></span><b>${brl(p.valor)}</b>${p.comp?`<button class="btn sm" data-a="vercomp" data-p="${p.id}">Comprovante</button>`:''}</div>`).join('')||'<p class="mut">Sem pagamentos.</p>'}</details></div>
-    <div class="card"><h3 style="font-size:22px;margin-bottom:8px">Próximos campeonatos</h3>${campList(false)}</div>`;
-  }else if(aview==='evol'){
-    const ev=S.evals[a.id]||[],l=ev[ev.length-1],pr=ev[ev.length-2];
-    body=l?`<div class="card"><h2 style="font-size:28px">Avaliação de ${fmtD(l.data)}</h2>${FUND.map(f=>{const d=pr?l.notas[f]-pr.notas[f]:0;return `<div style="margin:10px 0"><div class="row"><span>${f}</span><span class="sp"></span>${d>0?`<span class="chip ok">+${d}</span>`:''}<b>${l.notas[f]}/5</b></div><div class="bar"><i style="width:${l.notas[f]*20}%"></i></div></div>`}).join('')}
-    ${l.com?`<p style="margin:12px 0 0"><b>Recado do professor:</b> ${esc(l.com)}</p>`:''}</div>
-    ${ev.slice(0,-1).reverse().map(e=>`<div class="card"><b>${fmtD(e.data)}</b><div class="mut">${FUND.map(f=>`${f} ${e.notas[f]}`).join(' · ')}</div>${e.com?`<p style="margin:6px 0 0">${esc(e.com)}</p>`:''}</div>`).join('')}`:'<div class="card"><p class="mut">Seu professor ainda não registrou uma avaliação.</p></div>';
-    body+=sentiChart(a.id,l);
-    body+=`<div class="kpis"><div class="card"><div class="big">${g.s.p}</div><div class="mut">aulas presentes</div></div><div class="card"><div class="big">${stats(a.id,mesOf(TODAY)).p}</div><div class="mut">aulas neste mês</div></div><div class="card"><div class="big">${g.s.freq}%</div><div class="mut">frequência</div></div></div>`;
-  }else{
-    const nxt=g.lv[1],pct=Math.min(100,Math.round(100*g.xp/nxt));
-    const viz=(S.rank[a.id]||[]).map(r=>({o:{id:r.aluno_id,nome:r.nome},p:r.presentes,n:r.total,fr:r.total>=2?Math.round(100*r.presentes/r.total):-1})).sort((x,y)=>y.fr-x.fr||y.p-x.p);
-    const pos=viz.findIndex(x=>x.o.id===a.id)+1;
-    const cor=['#c98b4b','#c98b4b','#9aa6ad','#e2b33c','#3f9fd6','#d9481f','#1b7a45','#e2b33c','#13a6b8'];
-    const meus=S.conq.filter(c=>c.sid===a.id).sort((x,y)=>y.data.localeCompare(x.data)),ok=meus.filter(c=>c.status!=='pendente');
-    const nT=ok.filter(c=>rank(c.col)===1).length,nV=ok.filter(c=>rank(c.col)===2).length,nP=ok.filter(c=>rank(c.col)===3).length;
-    const resumo=ok.length?`Participou de ${ok.length} campeonato${ok.length>1?'s':''}`+[[nT,'título','títulos'],[nV,'vice','vices'],[nP,'3º lugar','3º lugares']].filter(x=>x[0]).map(x=>`, ${x[0]} ${x[0]>1?x[2]:x[1]}`).join('').replace(/, ([^,]*)$/,' e $1'):'Ainda sem campeonatos registrados';
-    const mural=S.conq.filter(c=>c.status!=='pendente').sort((x,y)=>y.data.localeCompare(x.data)).slice(0,8);
-    const av=a.foto?`<img data-sb="fotos" data-sp="${esc(a.foto)}" alt="Foto de ${esc(a.nome)}" class="pfoto">`:`<span class="pfoto pini">${esc(ini(a.nome))}</span>`;
-    body=`<div class="card hero"><div class="row" style="align-items:center;flex-wrap:nowrap">${av}<div class="sp"><h2 style="font-size:32px">${esc(a.nome)}</h2><div class="mut">${esc(a.nivel)}${a.desde?' · aluno desde '+MESES[pd(a.desde).getMonth()]+'/'+a.desde.slice(0,4):''}</div><div class="mut">${[a.raquete&&a.raquete!=='Ainda não tenho'?'Raquete '+esc(a.raquete):'',a.instagram?esc(a.instagram):''].filter(Boolean).join(' · ')}</div></div></div>
-    <button class="btn sm" data-a="editperfil" style="margin-top:10px;background:#ffffff22;color:#fff;border-color:#ffffff55">Editar meu perfil</button>
-    <div class="row" style="margin-top:14px"><div><div class="mut">Nível</div><div class="big" style="font-size:34px">${g.lv[0]}</div></div><span class="sp"></span><div style="text-align:right"><div class="big" style="font-size:34px">${g.xp} XP</div><div class="mut">${g.streak} semana(s) seguidas</div></div></div><div class="bar" style="margin-top:8px;background:#ffffff33"><i style="width:${pct}%;background:var(--ball)"></i></div><div class="mut" style="margin-top:4px">${g.lv[0]==='Diamante'?'Nível máximo':`${nxt-g.xp} XP para o próximo nível`} · 10 XP por aula, 50 por medalha</div></div>
-    <div class="card"><h3 style="font-size:22px">Meus campeonatos</h3><p style="margin:4px 0 10px;font-weight:600">${resumo}</p>
-    <div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px">${ok.length}</div><div class="mut">disputados</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#c99a12">${nT}</div><div class="mut">títulos</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#8a98a3">${nV}</div><div class="mut">vices</div></div><div class="card" style="padding:10px;text-align:center"><div class="big" style="font-size:30px;color:#b0743a">${nP}</div><div class="mut">3º lugar</div></div></div>
-    <div class="list">${meus.map(c=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:6px 8px"><span class="sp" style="flex:1 1 100%"><b>${esc(c.camp)}</b><span class="mut">${fmtD(c.data)}${c.cat?' · '+esc(c.cat):''}${c.dupla?' · com '+esc(c.dupla):''}</span></span><span class="chip ${rank(c.col)<=3?'ok':''}">${esc(c.col)}</span>${c.status==='pendente'?'<span class="chip mid">Aguardando professor</span>':`<button class="btn sm" data-a="verarte" data-id="${c.id}">Arte</button>`}${(S.relatos||[]).some(r=>r.conq===c.id)?'<span class="chip ok">Relato enviado</span>':`<button class="btn sm pri" data-a="relato" data-c="${c.id}">Contar como foi</button>`}</div>`).join('')}</div>
-    ${(()=>{const rs=(S.relatos||[]).filter(r=>r.sid===a.id);return rs.length?`<h3 style="font-size:20px;margin:16px 0 6px">Meus relatos e planos</h3>${rs.map(r=>relatoCard(r,false)).join('')}`:''})()}
-    <button class="btn pri" data-a="novapart" style="width:100%;margin-top:10px">+ Registrar participação em campeonato</button>
-    <p class="mut" style="margin:6px 0 0">Pontos: campeão 150, vice 100, 3º lugar 75, semifinal 50, quartas 40, oitavas 35, participação 30. Valem depois que o professor confirmar. Cada relato de torneio vale mais 40.</p></div>
-    <div class="card"><h3 style="font-size:22px;margin-bottom:10px">Medalhas</h3><div class="medals">${g.M.map(([n,ok],i)=>`<div class="medal ${ok?'':'off'}"><svg viewBox="0 0 48 48"><path d="M16 2h6l4 12h-6zM32 2h-6l-4 12h6z" fill="var(--sea)"/><circle cx="24" cy="30" r="14" fill="${cor[i]}"/><circle cx="24" cy="30" r="9" fill="none" stroke="#fff8" stroke-width="2"/></svg>${n}</div>`).join('')}</div></div>
-    <div class="card"><h3 style="font-size:22px">Ranking ${menor(a)?'kids ':''}da turma no mês</h3><p class="mut" style="margin:2px 0 8px">Pela porcentagem de presença nas aulas marcadas, então vale igual para quem faz 1 ou 2 vezes por semana. Faltas avisadas e repostas não contam. ${pos?`Você está em ${pos}º.`:''}</p>${viz.slice(0,8).map((x,i)=>`<div class="row" style="padding:6px 0;${x.o.id===a.id?'font-weight:700;color:var(--sea)':''}"><span style="width:2em">${i+1}º</span><span class="sp">${esc(first(x.o.nome))} ${esc(x.o.nome.split(' ').slice(-1)[0][0])}.</span><b>${x.fr<0?'—':x.fr+'%'}</b><span class="mut" style="width:5.5em;text-align:right">${x.p} de ${x.n} aulas</span></div>`).join('')}</div>
-    <div class="card"><h3 style="font-size:22px;margin-bottom:10px">Mural de conquistas da turma</h3><div class="cqs">${mural.map(cqCard).join('')}</div></div>`;
-  }
-  return shell('Minhas aulas',a.nome,body,[['inicio','Início','inicio'],['evol','Evolução','evol'],['gam','Perfil','medal']],aview);
 }
 
 /* ---------- CONQUISTAS: ARTES ---------- */
@@ -519,6 +473,254 @@ function drawStudio(){
   const big=$('#stbig'),want=st.fmt+m;lastCv=null;
   art(c,st.fmt,m).then(cv=>{if(!st||st.fmt+modelOf(c)!==want)return;lastCv=cv;big.src=cv.toDataURL('image/jpeg',.9)}).catch(()=>{});
 }
+/* =====================================================================
+   APP DO ALUNO · 4 abas: Aulas, Evolução, Pagamentos, Perfil
+   Cada aula do aluno tem UM estado, calculado do banco:
+     feita · falta · confirmada · aguardando (já passou, professor não fez a chamada)
+     remarcada (trocou por outra aula) · credito (aula guardada para repor)
+     liberada (liberou a vaga fora do prazo, esperando alguém ocupar) · cancelada
+   ===================================================================== */
+const PRAZO_H=3,CRED_DIAS=30;
+const PERIODOS=[['manha','Manhã'],['tarde','Tarde'],['noite','Após 18h']];
+const periodoOf=h=>h<'12:00'?'manha':h<'18:00'?'tarde':'noite';
+const inicioDt=(d,t)=>{const[h,m]=t.hora.split(':').map(Number),x=pd(d);x.setHours(h,m,0,0);return x};
+const prazoDt=(d,t)=>new Date(inicioDt(d,t).getTime()-PRAZO_H*36e5);
+const hm=x=>pad(x.getHours())+':'+pad(x.getMinutes());
+const DLONGO=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const fmtLongo=s=>{const d=pd(s);return `${DLONGO[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]}`};
+const diaRel=s=>s===TODAY?'hoje':s===addD(TODAY,1)?'amanhã':DLONGO[pd(s).getDay()].toLowerCase();
+let calMes=mesOf(TODAY),alView='lista';
+
+/* vaga liberada (status 4) foi ocupada por outro aluno? */
+function ocupada(k,sid){
+  if(S.lib&&S.lib[k+'|'+sid]!==undefined)return S.lib[k+'|'+sid];
+  const r=S.att[k]||{},at=S.attAt[k]||{},t=T(k.slice(11));if(!t||r[sid]!==4)return false;
+  const rel=Object.keys(r).filter(i=>r[i]===4).sort((x,y)=>(at[x]||'').localeCompare(at[y]||''));
+  const t0=at[rel[0]]||'';
+  const fill=Object.keys(r).filter(i=>{const x=A(i);return(r[i]===3||r[i]===1)&&x&&!x.turmas.includes(t.id)&&(at[i]||'')>t0}).length;
+  return rel.indexOf(sid)<fill;
+}
+/* aula k do aluno sid: estado final */
+function estado(k,sid,orig){
+  const t=T(k.slice(11)),d=k.slice(0,10),v=(S.att[k]||{})[sid];
+  const passou=t?new Date()>=inicioDt(d,t):d<TODAY;
+  if(S.sess[k]==='cancelada')return orig?{st:'cancelada'}:{st:'cancelada'};
+  if(v===1)return{st:'feita'};
+  if(v===0)return{st:'falta',txt:'Falta sem aviso'};
+  if(orig&&(v===2||(v===4&&ocupada(k,sid)))){
+    const nk=Object.keys(S.rep).find(uk=>S.rep[uk]===k&&uk.endsWith('|'+sid));
+    if(nk){const k2=nk.slice(0,nk.lastIndexOf('|'));return{st:'remarcada',para:k2,fim:estado(k2,sid,false)}}
+    if(addD(d,CRED_DIAS)<TODAY)return{st:'falta',txt:'Crédito venceu sem uso'};
+    return{st:'credito',ate:addD(d,CRED_DIAS),liberou:v===4};
+  }
+  if(v===4)return passou?{st:'falta',txt:'Liberou a vaga, ninguém ocupou'}:{st:'liberada'};
+  return passou?{st:'aguardando'}:{st:'confirmada'};
+}
+/* todas as aulas do aluno num mês: as da turma (orig) e as reposições/extras */
+function aulasMes(a,m){
+  const out=[],[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate();
+  for(let i=1;i<=n;i++){const d=`${m}-${pad(i)}`;if(a.desde&&d<a.desde)continue;const wd=pd(d).getDay();
+    S.turmas.filter(t=>t.tipo!=='livre'&&t.dias.includes(wd)&&a.turmas.includes(t.id)).forEach(t=>{const k=d+'|'+t.id;out.push({k,d,t,orig:true,e:estado(k,a.id,true)})})}
+  for(const k in S.att){if(!k.startsWith(m))continue;const v=S.att[k][a.id],t=T(k.slice(11));if(v===undefined||!t||out.some(x=>x.k===k))continue;
+    if(v===3||v===1)out.push({k,d:k.slice(0,10),t,orig:false,rep:S.rep[k+'|'+a.id]||'',e:estado(k,a.id,false)})}
+  return out.sort((x,y)=>(x.d+x.t.hora).localeCompare(y.d+y.t.hora));
+}
+/* estado usado nas cores do mês (segue a troca até a aula nova) */
+const finalSt=e=>e.st==='remarcada'?(e.fim.st==='feita'?'feita':e.fim.st==='falta'?'falta':'confirmada'):e.st;
+function resumoMes(a,m){
+  const L=aulasMes(a,m).filter(x=>x.orig),c={feita:0,falta:0,confirmada:0,credito:0,cancelada:0,aguardando:0,liberada:0};
+  L.forEach(x=>{const s=finalSt(x.e);c[s]=(c[s]||0)+1});
+  const total=L.length-c.cancelada,cumprido=total>0&&c.feita+c.falta===total;
+  return{L,c,total,cumprido};
+}
+const ST_TXT=(x,a)=>{const e=x.e;switch(e.st){
+  case'feita':return['Feita','ok'];case'falta':return[e.txt||'Falta','bad'];case'confirmada':return['Confirmada','okl'];
+  case'aguardando':return['Aguardando chamada','mut'];case'cancelada':return['Cancelada pelo professor','mut'];
+  case'liberada':return['Vaga liberada · esperando alguém ocupar','mid'];
+  case'credito':return[`Crédito para repor até ${fmtD(e.ate)}`,'mid'];
+  case'remarcada':{const f=e.fim.st,t2=T(e.para.slice(11));return[`Trocada por ${fmtD(e.para.slice(0,10))}${t2?', '+t2.hora:''} · ${f==='feita'?'feita':f==='falta'?'falta':'confirmada'}`,f==='feita'?'ok':f==='falta'?'bad':'okl']}}};
+
+/* ---------- calendário ---------- */
+const CAL_CLS={feita:'cf',confirmada:'cc',falta:'cx',remarcada:'cr',credito:'cr',liberada:'cr',cancelada:'cn',aguardando:'ca'};
+function calHtml(a,m){
+  const[y,mo]=m.split('-').map(Number),f=new Date(y,mo-1,1).getDay(),n=new Date(y,mo,0).getDate(),L=aulasMes(a,m),by={};
+  L.forEach(x=>(by[x.d]=by[x.d]||[]).push(x));
+  let cells='';for(let i=0;i<f;i++)cells+='<span></span>';
+  for(let i=1;i<=n;i++){const d=`${m}-${pad(i)}`,xs=by[d],hoje=d===TODAY;
+    if(!xs){cells+=`<span class="cd${hoje?' ch':''}">${i}${hoje?'<small>hoje</small>':''}</span>`;continue}
+    const x=xs.find(z=>!['remarcada','credito','liberada','cancelada'].includes(z.e.st))||xs[0],s=x.e.st;
+    const ic=s==='feita'?'✓':s==='falta'?'✕':s==='confirmada'?x.t.hora.replace(':00','h').replace(':','h'):s==='cancelada'?'canc.':s==='aguardando'?'…':'→';
+    cells+=`<button class="cd ${CAL_CLS[s]}${hoje?' ch':''}" data-a="dia" data-d="${d}" aria-label="${fmtLongo(d)}: ${ST_TXT(x,a)[0]}">${i}<small>${hoje&&s==='confirmada'?'hoje':ic}</small></button>`}
+  return `<div class="card cal"><div class="calh"><button class="btn ic2" data-a="calm" data-n="-1" aria-label="Mês anterior">‹</button><h3>${fmtM(m)}</h3><button class="btn ic2" data-a="calm" data-n="1" aria-label="Próximo mês">›</button></div>
+  <div class="calg">${['dom','seg','ter','qua','qui','sex','sáb'].map(x=>`<span class="cw">${x}</span>`).join('')}${cells}</div>
+  <div class="leg"><span><i class="cf"></i>Feita</span><span><i class="cc"></i>Confirmada</span><span><i class="cx"></i>Falta</span><span><i class="cr"></i>Remarcada ou crédito</span></div>
+  <p class="mut" style="margin:6px 0 0;font-size:14px">Toque num dia de aula para ver os detalhes ou reagendar.</p></div>`;
+}
+function barraMes(a,m){
+  if(a.tipo==='pacote')return '';
+  const r=resumoMes(a,m);if(!r.L.length)return '';
+  const seg=r.L.map(x=>`<i class="sg ${CAL_CLS[finalSt(x.e)]}"></i>`).join('');
+  const parts=[[r.c.feita,'feita','feitas'],[r.c.falta,'falta','faltas'],[r.c.confirmada,'confirmada','confirmadas'],[r.c.credito,'crédito para repor','créditos para repor'],[r.c.aguardando,'aguardando chamada','aguardando chamada'],[r.c.liberada,'vaga liberada','vagas liberadas'],[r.c.cancelada,'cancelada','canceladas']].filter(p=>p[0]).map(p=>`${p[0]} ${p[0]>1?p[2]:p[1]}`).join(' · ');
+  return `<div class="card"><div class="row"><h3 style="font-size:22px">${r.total} aula${r.total>1?'s':''} ${a.tipo==='mensal'?'na mensalidade':'marcadas'} de ${MESN[+m.slice(5)-1].toLowerCase()}</h3><span class="sp"></span>${r.cumprido?'<span class="chip ok">Mês cumprido</span>':''}</div><div class="segs">${seg}</div><p class="mut" style="margin:8px 0 0">${parts}</p></div>`;
+}
+/* próxima aula confirmada */
+function proxAula(a){
+  for(const m of [mesOf(TODAY),mesOf(addD(TODAY,32))]){const x=aulasMes(a,m).find(z=>z.d>=TODAY&&(z.e.st==='confirmada')&&new Date()<inicioDt(z.d,z.t));if(x)return x}
+  return null;
+}
+function proxCard(a){
+  const x=proxAula(a);if(!x)return `<div class="card"><p class="mut" style="margin:0">Nenhuma aula marcada nas próximas semanas.</p></div>`;
+  const pz=prazoDt(x.d,x.t),late=new Date()>=pz,orig=x.orig;
+  const sub=orig?`${esc(x.t.nivel)}${x.t.quadra?' · '+esc(x.t.quadra):''}`:`Reposição da aula de ${fmtD(x.rep.slice(0,10))}${x.t.quadra?' · '+esc(x.t.quadra):''}`;
+  return `<div class="card hero prox"><div class="mut" style="color:#ffffffcc">Próxima aula</div><h2>${fmtLongo(x.d)} · ${x.t.hora}</h2><p style="margin:2px 0 12px">${sub}</p>
+  ${orig?`<button class="btn big branco" data-a="reag" data-k="${x.k}">${late?'Não vou conseguir ir':'Reagendar'}</button><p class="pz">${late?`O prazo para trocar terminou às ${hm(pz)}`:`Até ${diaRel(hm(pz)>=hm(inicioDt(x.d,x.t))?addD(x.d,-1):x.d)}, ${hm(pz)}, sem perder a aula`}</p>`
+  :`<button class="btn big branco" data-a="desmarcarep" data-k="${x.k}">Desmarcar reposição</button><p class="pz">A aula volta a ser crédito para você marcar outro dia.</p>`}</div>`;
+}
+function creditosCard(a,vazio){
+  const r=pendRep(a.id);
+  if(!r.length)return vazio?`<div class="card"><h3 style="font-size:22px">Créditos de aula</h3><p class="mut" style="margin:4px 0 0">Você não tem aulas para repor.</p></div>`:'';
+  return `<div class="card"><h3 style="font-size:22px">Aulas para repor: ${r.length}</h3>${r.map(k=>{const v=(S.att[k]||{})[a.id];return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="sp">Aula de ${fmtD(k.slice(0,10))}<br><span class="mut">${S.sess[k]==='cancelada'?'Cancelada pelo professor':v===4?'Você liberou a vaga e outro aluno ocupou':'Guardada como crédito'} · repor até ${fmtD(addD(k.slice(0,10),CRED_DIAS))}</span></span><button class="btn sm pri" data-a="marcarep" data-k="${k}">Marcar horário</button></div>`}).join('')}</div>`;
+}
+
+/* ---------- reagendar ---------- */
+function reagHead(x,extra){return `<div class="row"><h2>Reagendar aula</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <div class="card" style="margin:10px 0"><div class="mut">Aula que você vai trocar</div><h3 style="font-size:26px">${fmtLongo(x.d)} · ${x.t.hora}</h3>${extra||''}</div>`}
+async function abrirReag(k){
+  const a=A(ses.id),t=T(k.slice(11)),d=k.slice(0,10),x={k,d,t},agora=new Date(),pz=prazoDt(d,t),ini=inicioDt(d,t);
+  if(agora>=ini){toast('Essa aula já começou.');return}
+  if(agora>=pz){modal(`<div class="row"><h2>Reagendar aula</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+    <div class="card late"><b>O prazo para trocar terminou às ${hm(pz)}</b><h3 style="font-size:26px;margin-top:4px">${d===TODAY?'Hoje, '+pd(d).getDate()+' '+MESES[pd(d).getMonth()]:fmtLongo(d)} · ${t.hora}</h3><p class="mut" style="margin:2px 0 0">${esc(t.nivel)}${t.quadra?' · '+esc(t.quadra):''}</p></div>
+    <button class="btn big okb" data-a="close">Vou à aula</button>
+    <button class="btn big warnb" data-a="liberar" data-k="${k}">Não vou, liberar minha vaga</button>
+    <div class="card" style="margin-top:12px"><h3 style="font-size:22px">Se você liberar a vaga</h3>
+    <div class="regra"><b>Outros alunos podem ocupar</b><span>A vaga aparece para quem tem aula para repor.</span></div>
+    <div class="regra"><b>Se alguém ocupar, você recupera a aula</b><span>Ela vira crédito para repor em até ${CRED_DIAS} dias.</span></div>
+    <div class="regra"><b>Se ninguém ocupar, conta como falta</b><span>A mensalidade não muda e não há reposição.</span></div></div>`);return}
+  modal(reagHead(x,`<p class="okt" style="margin:4px 0 0">No prazo: você pode trocar até ${diaRel(pz.getDate()===ini.getDate()?d:addD(d,-1))}, ${hm(pz)}</p>`)+'<div id="reagbox"><p class="mut">Buscando horários com vaga…</p></div>');
+  await opcoesReag(a,k,'trocar');
+}
+async function opcoesReag(a,k,modo){
+  const{data:vs,error}=await sb.rpc('aulas_com_vaga',{p_aluno:a.id});const box=$('#reagbox');if(!box)return;
+  if(error){box.innerHTML='<p class="err">Não consegui buscar os horários agora. Tente de novo.</p>';return}
+  const cat=catAluno(a),pdias=a.pref_dias||[],pper=a.pref_periodos||[],lim=addD(k.slice(0,10),CRED_DIAS);
+  const ok=(vs||[]).filter(v=>v.vagas_livres>0&&v.data+'|'+v.turma_id!==k&&v.data<=lim).map(v=>{const dw=pd(v.data).getDay(),md=pdias.includes(dw),mp=pper.includes(periodoOf(v.hora));return{...v,dw,md,mp,mesmo:!cat||!v.categoria||v.categoria===cat}});
+  ok.sort((x,y)=>(y.mesmo-x.mesmo)||((y.md+y.mp)-(x.md+x.mp))||(x.data+x.hora).localeCompare(y.data+y.hora));
+  const nk=v=>v.data+'|'+v.turma_id,lin=v=>`${fmtLongo(v.data)} · ${esc(v.hora)}`,det=v=>[v.categoria?'Nível '+esc(v.categoria):'',v.quadra?esc(v.quadra):'',`${v.vagas_livres} vaga${v.vagas_livres>1?'s':''}`].filter(Boolean).join(' · ');
+  const best=ok.find(v=>v.mesmo),outros=ok.filter(v=>v.mesmo&&v!==best).slice(0,4),niveis=ok.filter(v=>!v.mesmo).slice(0,6);
+  const semPref=!pdias.length&&!pper.length;
+  const porque=best&&(best.md||best.mp)?`Combina com suas preferências: ${[best.md?DLONGO[best.dw].toLowerCase():'',best.mp?PERIODOS.find(p=>p[0]===periodoOf(best.hora))[1].toLowerCase():''].filter(Boolean).join(', ')}`:'';
+  const btnOpc=v=>`<button class="btn sm pri" data-a="reagok" data-m="${modo}" data-k="${k}" data-n="${nk(v)}">Escolher</button>`;
+  box.innerHTML=(best?`<div class="card sug"><div class="okt">Melhor horário para você</div><h3 style="font-size:28px">${lin(best)}</h3><p style="margin:2px 0">${det(best)}</p>${porque?`<p style="margin:2px 0 0">${porque}</p>`:''}
+    <button class="btn big okb" data-a="reagok" data-m="${modo}" data-k="${k}" data-n="${nk(best)}" style="margin-top:12px">Confirmar ${fmtD(best.data).toLowerCase()}</button></div>`
+    :`<div class="card"><p style="margin:0">Nenhum horário do seu nível com vaga até ${fmtD(lim)}.</p></div>`)
+  +(outros.length?`<div class="card"><h3 style="font-size:22px">Outros horários do seu nível</h3>${outros.map(v=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="sp"><b>${lin(v)}</b><br><span class="mut">${det(v)}</span></span>${btnOpc(v)}</div>`).join('')}</div>`:'')
+  +(niveis.length?`<details class="card"><summary><b>Horários de outros níveis (${niveis.length})</b></summary><p class="mut" style="margin:6px 0">Prefira o seu nível${cat?' ('+cat+')':''}. Em outro nível, confirme antes com o professor.</p>${niveis.map(v=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="sp"><b>${lin(v)}</b><br><span class="mut">${det(v)}</span></span>${btnOpc(v)}</div>`).join('')}</details>`:'')
+  +(semPref?`<p class="mut">Dica: marque no Perfil os dias e horários em que você pode treinar. Assim a sugestão fica melhor.</p>`:'')
+  +(modo==='trocar'?`<div class="card"><h3 style="font-size:22px">Nenhum serve agora?</h3><p class="mut" style="margin:2px 0 10px">Guarde a aula como crédito e marque depois, até ${fmtD(lim)}.</p><button class="btn big" data-a="guardar" data-k="${k}">Guardar como crédito</button></div>`:'');
+}
+/* detalhes de um dia do calendário */
+function sheetDia(d){
+  const a=A(ses.id),xs=aulasMes(a,mesOf(d)).filter(x=>x.d===d);
+  modal(`<div class="row"><h2>${fmtLongo(d)}</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>${xs.map(x=>{const[tx,cl]=ST_TXT(x,a),e=x.e,fut=new Date()<inicioDt(x.d,x.t),v=(S.att[x.k]||{})[a.id];
+    let acts='';
+    if(x.orig&&e.st==='confirmada')acts=`<button class="btn big pri" data-a="reag" data-k="${x.k}">Reagendar</button>`;
+    else if(!x.orig&&e.st==='confirmada')acts=`<button class="btn big" data-a="desmarcarep" data-k="${x.k}">Desmarcar reposição</button>`;
+    else if(e.st==='credito')acts=`<button class="btn big pri" data-a="marcarep" data-k="${x.k}">Marcar horário para repor</button>${fut&&v===2?`<button class="btn big" data-a="desfaz" data-k="${x.k}" style="margin-top:8px">Desfazer: vou à aula</button>`:''}`;
+    else if(e.st==='liberada'&&fut)acts=`<button class="btn big" data-a="desfaz" data-k="${x.k}">Desfazer: vou à aula</button>`;
+    return `<div class="card"><h3 style="font-size:24px">${x.t.hora} · ${esc(x.t.nivel)}</h3><p class="mut" style="margin:2px 0 6px">${x.t.quadra?esc(x.t.quadra):''}${x.orig?'':` · reposição da aula de ${fmtD(x.rep.slice(0,10))}`}</p><span class="chip ${cl==='ok'?'ok':cl==='bad'?'bad':cl==='mid'?'mid':''}">${esc(tx)}</span>${e.st==='cancelada'&&motivoOf(x.k)?`<p class="mut">${esc(motivoOf(x.k))}</p>`:''}<div style="margin-top:12px">${acts}</div></div>`}).join('')}`);
+}
+
+/* ---------- abas ---------- */
+function abaAulas(a){
+  const semPref=!(a.pref_dias||[]).length&&!(a.pref_periodos||[]).length;
+  return calHtml(a,calMes)+barraMes(a,calMes)+proxCard(a)+creditosCard(a,false)
+  +(semPref?`<div class="card"><b>Quando você pode treinar?</b><p class="mut" style="margin:4px 0 10px">Marque seus dias e horários. Quando você precisar trocar uma aula, o app já sugere o melhor horário.</p><button class="btn sm pri" data-a="nav" data-v="perfil">Marcar no Perfil</button></div>`:'')
+  +`<div class="card"><h3 style="font-size:22px;margin-bottom:8px">Próximos campeonatos</h3>${campList(false)}</div>`;
+}
+function abaPag(a){
+  const m=mesOf(TODAY),c=cobr(a,m),pays=S.pays.filter(p=>p.sid===a.id).sort((x,y)=>y.data.localeCompare(x.data));
+  const pgM=pays.find(p=>p.mes===m&&p.status!=='analise'),r=resumoMes(a,m);
+  const chip=c.st==='pago'?`<span class="chip ok">Pago${pgM?' em '+fmtD(pgM.data).split(', ')[1]:''}</span>`:c.st==='atrasado'?'<span class="chip bad">Atrasado</span>':c.st==='analise'?'<span class="chip mid">Comprovante em análise</span>':a.tipo==='mensal'?`<span class="chip mid">Vence ${a.venc} ${MESES[+m.slice(5)-1]}</span>`:CH[c.st];
+  let top;
+  if(a.tipo==='pacote')top=`<div class="card"><div class="row"><h3 style="font-size:26px">Pacote de aulas</h3><span class="sp"></span>${chip}</div><div class="big">${a.creditos} <span class="mut" style="font-size:18px">aula${a.creditos===1?'':'s'} restante${a.creditos===1?'':'s'}</span></div><p class="mut">${esc(plano(a))}</p>${a.creditos<=1?`<div class="row" style="margin-top:6px"><span>Pix: <b>${esc(S.cfg.pix)}</b></span></div><button class="btn big pri" data-a="copypix" style="margin-top:8px">Copiar chave Pix</button><button class="btn big" data-a="sendcomp" style="margin-top:8px">Enviar comprovante</button>`:''}</div>`;
+  else top=`<div class="card"><div class="row"><h3 style="font-size:26px">${fmtM(m)}</h3><span class="sp"></span>${chip}</div>
+    <div class="big">${brl(c.falta||c.due)}</div><p class="mut" style="margin:2px 0 10px">${a.tipo==='mensal'?`${r.total} aula${r.total>1?'s':''}: ${r.L.filter(x=>x.e.st!=='cancelada').map(x=>pd(x.d).getDate()).join(', ')} de ${MESES[+m.slice(5)-1]}`:`${stats(a.id,m).p} aula(s) feita(s) no mês`}</p>
+    ${c.falta&&!c.anal?`<button class="btn big pri" data-a="copypix">Copiar chave Pix</button><button class="btn big" data-a="sendcomp" style="margin-top:8px">Enviar comprovante</button><p class="mut" style="margin:6px 0 0">Pix: ${esc(S.cfg.pix)}</p>`:''}
+    ${c.anal?'<p class="mut" style="margin:0">Seu comprovante foi enviado. O professor vai conferir e confirmar.</p>':''}</div>`;
+  const cobre=a.tipo==='pacote'?'':`<div class="card"><div class="row"><h3 style="font-size:22px">O que ${a.tipo==='mensal'?'esta mensalidade':'este mês'} cobre</h3><span class="sp"></span>${r.cumprido?'<span class="chip ok">Mês cumprido</span>':`<span class="chip">${r.c.feita+r.c.falta} de ${r.total}</span>`}</div>
+    ${r.L.map(x=>{const[tx,cl]=ST_TXT(x,a);return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span>${fmtD(x.d)}</span><span class="sp"></span><b class="t-${cl}" style="text-align:right">${esc(tx)}</b></div>`}).join('')||'<p class="mut">Nenhuma aula neste mês.</p>'}
+    <p class="mut" style="margin:8px 0 0">Mês cumprido e mês pago são coisas separadas: o pagamento só aparece como pago quando o professor confirma.</p></div>`;
+  const meses=[];for(let i=1;i<=6;i++){const mm=mesOf(addD(m+'-01',-28*i+5));if(meses.includes(mm)||(a.desde&&mm<a.desde.slice(0,7)))continue;meses.push(mm)}
+  const ant=meses.length?`<div class="card"><h3 style="font-size:22px">Meses anteriores</h3>${meses.map(mm=>{const cc=cobr(a,mm),rr=resumoMes(a,mm);return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span>${fmtM(mm)}<br><span class="mut">${a.tipo==='pacote'?'':rr.total?`${rr.c.feita} feita${rr.c.feita===1?'':'s'} · ${rr.c.falta} falta${rr.c.falta===1?'':'s'}`:''}</span></span><span class="sp"></span>${a.tipo==='pacote'?'':cc.st==='pago'||cc.st==='ok'?'<b class="t-ok">Pago</b>':cc.st==='analise'?'<b class="t-mid">Em análise</b>':`<b class="t-bad">Em aberto ${brl(cc.falta)}</b>`}</div>`}).join('')}</div>`:'';
+  const comp=pays.length?`<details class="card"><summary><b>Comprovantes e pagamentos (${pays.length})</b></summary>${pays.map(p=>`<div class="row" style="padding:6px 0"><span>${fmtD(p.data)} · ${esc(p.ref)}${p.status==='analise'?' <span class="chip mid">Em análise</span>':''}</span><span class="sp"></span><b>${brl(p.valor)}</b>${p.comp?`<button class="btn sm" data-a="vercomp" data-p="${p.id}">Ver</button>`:''}</div>`).join('')}</details>`:'';
+  return top+cobre+creditosCard(a,true)+ant+comp;
+}
+function abaEvol(a){
+  const g=gam(a),nxt=g.lv[1],pct=Math.min(100,Math.round(100*g.xp/nxt)),m=mesOf(TODAY),r=resumoMes(a,m),s=stats(a.id);
+  const ev=S.evals[a.id]||[],l=ev[ev.length-1],pr=ev[ev.length-2];
+  const viz=(S.rank[a.id]||[]).map(x=>({o:{id:x.aluno_id,nome:x.nome},p:x.presentes,n:x.total,fr:x.total>=2?Math.round(100*x.presentes/x.total):-1})).sort((x,y)=>y.fr-x.fr||y.p-x.p),pos=viz.findIndex(x=>x.o.id===a.id)+1;
+  const cor=['#c98b4b','#c98b4b','#9aa6ad','#e2b33c','#3f9fd6','#d9481f','#1b7a45','#e2b33c','#13a6b8'];
+  const meus=S.conq.filter(c=>c.sid===a.id).sort((x,y)=>y.data.localeCompare(x.data)),ok=meus.filter(c=>c.status!=='pendente');
+  const nT=ok.filter(c=>rank(c.col)===1).length,nV=ok.filter(c=>rank(c.col)===2).length,nP=ok.filter(c=>rank(c.col)===3).length;
+  const mural=S.conq.filter(c=>c.status!=='pendente').sort((x,y)=>y.data.localeCompare(x.data)).slice(0,8);
+  const relPend=S.conq.filter(c=>c.sid===a.id&&c.data>=addD(TODAY,-30)&&!(S.relatos||[]).some(x=>x.conq===c.id));
+  return relPend.map(c=>`<div class="card" style="border:2px solid var(--sea)"><h3 style="font-size:22px">Como foi o ${esc(c.camp)}?</h3><p style="margin:6px 0 10px">Conte em 30 segundos o que funcionou e o que travou. O professor responde com um plano de treino. Vale 40 pontos.</p><button class="btn pri" data-a="relato" data-c="${c.id}">Contar como foi</button></div>`).join('')
+  +`<div class="card hero"><div class="row"><div><div class="mut" style="color:#ffffffcc">Conquista atual</div><h2 style="font-size:34px">${g.lv[0]}</h2></div><span class="sp"></span><div class="big" style="font-size:34px">${g.xp} XP</div></div><div class="bar" style="margin-top:8px;background:#ffffff33"><i style="width:${pct}%;background:#fff"></i></div><div style="margin-top:6px;color:#ffffffdd">${g.lv[0]==='Diamante'?'Nível máximo':`Faltam ${nxt-g.xp} XP para o próximo nível`} · 10 XP por aula, 50 por medalha</div></div>
+  <div class="card"><h3 style="font-size:22px">Frequência</h3><div class="kp3"><div><b>${r.c.feita} de ${r.c.feita+r.c.falta+r.c.confirmada+r.c.aguardando}</b><span>aulas em ${MESN[+m.slice(5)-1].toLowerCase()}</span></div><div><b>${s.freq}%</b><span>de presença</span></div><div><b>${s.p}</b><span>aulas no total</span></div></div></div>
+  ${l?`<div class="card"><div class="row"><h3 style="font-size:22px">Avaliação do professor</h3><span class="sp"></span><span class="mut">${fmtD(l.data)}</span></div>${FUND.map(f=>{const dd=pr?l.notas[f]-pr.notas[f]:0;return `<div class="av5"><span>${f}</span><div class="bar"><i style="width:${(l.notas[f]||0)*20}%"></i></div><b>${l.notas[f]||0}/5</b>${dd>0?`<span class="chip ok">+${dd}</span>`:''}</div>`}).join('')}${l.com?`<p style="margin:10px 0 0">${esc(l.com)}</p>`:''}
+    ${ev.length>1?`<details style="margin-top:8px"><summary class="mut">Avaliações anteriores</summary>${ev.slice(0,-1).reverse().map(e=>`<p style="margin:6px 0"><b>${fmtD(e.data)}</b> · ${FUND.map(f=>`${f} ${e.notas[f]}`).join(' · ')}${e.com?'<br>'+esc(e.com):''}</p>`).join('')}</details>`:''}</div>`:'<div class="card"><h3 style="font-size:22px">Avaliação do professor</h3><p class="mut" style="margin:4px 0 0">O professor ainda não registrou uma avaliação.</p></div>'}
+  ${sentiChart(a.id,l)}
+  <div class="card"><h3 style="font-size:22px">Campeonatos</h3><div class="kp4"><div><b>${ok.length}</b><span>disputado${ok.length===1?'':'s'}</span></div><div><b>${nT}</b><span>títulos</span></div><div><b>${nV}</b><span>vices</span></div><div><b>${nP}</b><span>3º lugar</span></div></div>
+    ${meus.length?`<details style="margin-top:8px"><summary class="mut">Ver meus campeonatos e relatos</summary><div class="list">${meus.map(c=>`<div class="it" style="display:flex;flex-wrap:wrap;gap:6px 8px"><span class="sp" style="flex:1 1 100%"><b>${esc(c.camp)}</b><span class="mut">${fmtD(c.data)}${c.cat?' · '+esc(c.cat):''}${c.dupla?' · com '+esc(c.dupla):''}</span></span><span class="chip ${rank(c.col)<=3?'ok':''}">${esc(c.col)}</span>${c.status==='pendente'?'<span class="chip mid">Aguardando professor</span>':`<button class="btn sm" data-a="verarte" data-id="${c.id}">Arte</button>`}${(S.relatos||[]).some(x=>x.conq===c.id)?'<span class="chip ok">Relato enviado</span>':`<button class="btn sm pri" data-a="relato" data-c="${c.id}">Contar como foi</button>`}</div>`).join('')}</div>${(S.relatos||[]).filter(x=>x.sid===a.id).map(x=>relatoCard(x,false)).join('')}</details>`:''}
+    <button class="btn big" data-a="novapart" style="margin-top:12px">Registrar campeonato</button><p class="mut" style="margin:6px 0 0">Os pontos valem depois que o professor confirmar.</p></div>
+  <details class="card"><summary><b>Medalhas, ranking e mural da turma</b></summary>
+    <div class="medals" style="margin-top:10px">${g.M.map(([n,ok2],i)=>`<div class="medal ${ok2?'':'off'}"><svg viewBox="0 0 48 48"><path d="M16 2h6l4 12h-6zM32 2h-6l-4 12h6z" fill="var(--sea)"/><circle cx="24" cy="30" r="14" fill="${cor[i]}"/><circle cx="24" cy="30" r="9" fill="none" stroke="#fff8" stroke-width="2"/></svg>${n}</div>`).join('')}</div>
+    <h3 style="font-size:20px;margin-top:14px">Ranking ${menor(a)?'kids ':''}da turma no mês</h3><p class="mut" style="margin:2px 0 8px">Pela porcentagem de presença nas aulas marcadas. ${pos?`Você está em ${pos}º.`:''}</p>${viz.slice(0,8).map((x,i)=>`<div class="row" style="padding:6px 0;${x.o.id===a.id?'font-weight:700;color:var(--sea)':''}"><span style="width:2em">${i+1}º</span><span class="sp">${esc(first(x.o.nome))} ${esc(x.o.nome.split(' ').slice(-1)[0][0])}.</span><b>${x.fr<0?'—':x.fr+'%'}</b></div>`).join('')}
+    <h3 style="font-size:20px;margin:14px 0 8px">Mural de conquistas</h3><div class="cqs">${mural.map(cqCard).join('')}</div></details>`;
+}
+function abaPerfil(a){
+  const meus=S.alunos.filter(x=>x.status!=='inativo');
+  const av=a.foto?`<img data-sb="fotos" data-sp="${esc(a.foto)}" alt="Foto de ${esc(a.nome)}" class="pfoto">`:`<span class="pfoto pini">${esc(ini(a.nome))}</span>`;
+  const ck=(name,val,lab,on)=>`<label class="ckc"><input type="checkbox" name="${name}" value="${val}" ${on?'checked':''}><span>${lab}</span></label>`;
+  return `<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:center">${av}<div class="sp"><h2 style="font-size:30px">${esc(a.nome)}</h2><div class="mut">${catAluno(a)?'Nível '+catAluno(a):esc(a.nivel||'')}${a.desde?' · aluno desde '+MESES[pd(a.desde).getMonth()]+'/'+a.desde.slice(0,4):''}</div></div></div><button class="btn big" data-a="editperfil" style="margin-top:12px">Editar dados</button></div>
+  <div class="card"><h3 style="font-size:22px">Quando você pode treinar</h3><p class="mut" style="margin:2px 0 10px">Usamos isso para sugerir um novo horário quando você reagenda.</p>
+    <div class="cks" id="prefd">${[1,2,3,4,5,6,0].map(d=>ck('ppd',d,DIAS[d],(a.pref_dias||[]).includes(d))).join('')}</div>
+    <div class="cks" id="prefp" style="margin-top:8px">${PERIODOS.map(([v,l])=>ck('ppp',v,l,(a.pref_periodos||[]).includes(v))).join('')}</div></div>
+  <div class="card"><h3 style="font-size:22px">Alunos desta conta</h3>${meus.map(x=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="sp">${esc(x.nome)}${x.status==='pendente'?' <span class="mut">(aguardando professor)</span>':''}</span>${x.id===a.id?'<b class="t-ok">Selecionado</b>':`<button class="btn sm" data-a="pick" data-id="${x.id}">Ver</button>`}</div>`).join('')}<button class="btn big" data-a="addcad" style="margin-top:10px">Cadastrar outro aluno</button></div>
+  <div class="card list menu2"><button class="it" data-a="menu"><span class="sp">Minha conta e autorização de imagem</span>›</button><button class="it" data-a="regras"><span class="sp">Regulamento</span>›</button><button class="it" data-a="logout"><span class="sp">Sair da conta</span>›</button></div>`;
+}
+function vAluno(){
+  const a=A(ses.id),T4={aulas:['Minhas aulas',abaAulas],evol:['Evolução',abaEvol],pag:['Pagamentos',abaPag],perfil:['Perfil',abaPerfil]};
+  if(!T4[aview])aview='aulas';
+  const sub=aview==='pag'?esc(plano(a)):`${a.nome}${catAluno(a)?' · nível '+catAluno(a):''}`;
+  return shell(T4[aview][0],sub,T4[aview][1](a),[['aulas','Aulas','agenda'],['evol','Evolução','evol'],['pag','Pagamentos','pag'],['perfil','Perfil','perfil']],aview);
+}
+
+/* ---------- PROFESSOR: grade do mês (alunos × dias) ---------- */
+const GSYM={feita:['✓','cf'],falta:['F','cx'],confirmada:['·','cc'],aguardando:['?','ca'],cancelada:['C','cn'],credito:['Cr','cr'],remarcada:['→','cr'],liberada:['L','cr']};
+function gradeDados(m){
+  const al=S.alunos.filter(a=>a.ativo).sort((x,y)=>x.nome.localeCompare(y.nome)),dias=new Set(),rows=al.map(a=>{const L=aulasMes(a,m),c={};L.forEach(x=>{dias.add(x.d);(c[x.d]=c[x.d]||[]).push(x)});return{a,L,c,r:resumoMes(a,m),cb:cobr(a,m)}});
+  return{rows,dias:[...dias].sort()};
+}
+function vGrade(){
+  const{rows,dias}=gradeDados(mes);
+  const cell=xs=>{if(!xs)return '<td></td>';const x=xs[0],[s,c]=GSYM[x.e.st],rep=!x.orig;return `<td class="${c}" title="${esc(ST_TXT(x)[0])}">${rep?'R':s}${xs.length>1?'+':''}</td>`};
+  return `<div class="daynav"><button class="btn" data-a="mes" data-n="-1" aria-label="Mês anterior">‹</button><h2>${fmtM(mes)}</h2><button class="btn" data-a="mes" data-n="1" aria-label="Próximo mês">›</button></div>
+  <div class="row" style="margin-bottom:10px"><button class="btn sm" data-a="alv" data-v="lista">Lista de alunos</button><button class="btn sm pri" data-a="alv" data-v="grade">Grade do mês</button><span class="sp"></span><button class="btn sm" data-a="csv">Baixar planilha</button></div>
+  <div class="card gwrap"><table class="grade"><thead><tr><th class="gn">Aluno</th>${dias.map(d=>`<th>${DIAS[pd(d).getDay()].slice(0,1)}<br>${+d.slice(8)}</th>`).join('')}<th>Feitas</th><th>Faltas</th><th>Repor</th><th>Mês</th><th>Pag.</th></tr></thead>
+  <tbody>${rows.map(({a,c,r,cb})=>`<tr><th class="gn"><button class="lnk" data-a="aluno" data-id="${a.id}">${esc(a.nome)}</button></th>${dias.map(d=>cell(c[d])).join('')}<td><b>${r.c.feita}</b></td><td>${r.c.falta}</td><td>${pendRep(a.id).length||''}</td><td>${a.tipo==='pacote'?a.creditos+' cr':r.cumprido?'<b class="t-ok">ok</b>':`${r.c.feita+r.c.falta}/${r.total}`}</td><td>${a.tipo==='pacote'?'—':cb.st==='pago'||cb.st==='ok'?'<b class="t-ok">pago</b>':cb.st==='analise'?'<b class="t-mid">análise</b>':cb.st==='atrasado'?'<b class="t-bad">atrasado</b>':'aberto'}</td></tr>`).join('')}</tbody></table></div>
+  <p class="mut">✓ feita · F falta · · confirmada · ? sem chamada · → trocou de dia · R reposição · Cr crédito para repor · L liberou a vaga · C cancelada. Toque no nome para abrir o aluno.</p>`;
+}
+function baixarCsv(){
+  const{rows,dias}=gradeDados(mes),q=s=>`"${String(s).replace(/"/g,'""')}"`;
+  const head=['Aluno','Plano',...dias.map(d=>`${DIAS[pd(d).getDay()]} ${d.slice(8)}/${d.slice(5,7)}`),'Feitas','Faltas','Créditos para repor','Mês cumprido','Pagamento'];
+  const lines=[head.map(q).join(';'),...rows.map(({a,c,r,cb})=>[a.nome,a.tipo,...dias.map(d=>c[d]?c[d].map(x=>ST_TXT(x)[0]).join(' / '):''),r.c.feita,r.c.falta,pendRep(a.id).length,r.cumprido?'sim':`${r.c.feita+r.c.falta}/${r.total}`,cb.st].map(q).join(';'))];
+  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),l=document.createElement('a');
+  l.href=u;l.download=`grade-aulas-${mes}.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+
+const prefTxt=a=>[(a.pref_dias||[]).slice().sort((x,y)=>((x+6)%7)-((y+6)%7)).map(d=>DIAS[d]).join(', '),(a.pref_periodos||[]).map(v=>(PERIODOS.find(p=>p[0]===v)||[,''])[1]).join(', ')].filter(Boolean).join(' · ');
+
 
 /* =================== SUPABASE =================== */
 const SB_URL='https://slcixghradbtrwxhkytu.supabase.co';
@@ -555,7 +757,7 @@ async function reload(){
   S={turmas:turmas.map(t=>({...t,dias:t.dias||[],vagas:+t.vagas,tipo:t.tipo||'turma',publico:!!t.publico})),
     alunos:alunos.map(r=>({...r,turmas:r.turmas||[],valor:+r.valor,desc:+r.descp||0,aulasPacote:r.aulas_pacote,creditos:+r.creditos||0,ativo:r.status==='ativo',foto:r.foto_path,
       precos:(r.precos&&r.precos.length?r.precos:[{desde:'2000-01',valor:+r.valor}]).map(x=>({desde:x.desde,valor:+x.valor}))})),
-    att:{},sess:{},rep:{},
+    att:{},attAt:{},sess:{},rep:{},lib:null,
     pays:pays.map(p=>({id:p.id,sid:p.aluno_id,mes:p.mes,valor:+p.valor,data:p.data,forma:p.forma,ref:p.ref||'',comp:p.comp_path,status:p.status})),
     evals:{},conq:conq.map(c=>({id:c.id,status:c.status||'ok',sid:c.aluno_id,nome:c.aluno_nome,col:c.col,camp:c.camp,cat:c.cat||'',data:c.data,dupla:c.dupla||'',foto:c.foto_path,modelo:c.modelo||0,legenda:c.legenda||''})),
     camps:camps.map(k=>({...k,local:k.local||'',link:k.link||'',cupom:k.cupom||'',desconto:k.desconto||'',obs:k.obs||''})),
@@ -563,9 +765,10 @@ async function reload(){
   profs.forEach(p=>S.profs[p.id]=p);
   S.relatos=rels.map(r=>({id:r.id,sid:r.aluno_id,conq:r.conquista_id,camp:r.camp||'',data:r.data,notas:r.notas||{},funcionou:r.funcionou||'',travou:r.travou||'',conf:r.confianca,resposta:r.resposta||''}));
   S.sessInfo={};sess.forEach(r=>{const k=r.data+'|'+r.turma_id;S.sess[k]=r.status;S.sessInfo[k]={motivo:r.motivo||'',repoe:r.repoe!==false}});
-  pres.forEach(r=>{const k=r.data+'|'+r.turma_id;(S.att[k]=S.att[k]||{})[r.aluno_id]=r.status;if(r.rep_de)S.rep[k+'|'+r.aluno_id]=r.rep_de});
+  pres.forEach(r=>{const k=r.data+'|'+r.turma_id;(S.att[k]=S.att[k]||{})[r.aluno_id]=r.status;(S.attAt[k]=S.attAt[k]||{})[r.aluno_id]=r.updated_at||'';if(r.rep_de)S.rep[k+'|'+r.aluno_id]=r.rep_de});
   avs.forEach(e=>(S.evals[e.aluno_id]=S.evals[e.aluno_id]||[]).push({data:e.data,notas:e.notas||{},com:e.comentario||''}));
   if(!adm)await Promise.all(S.alunos.filter(a=>a.ativo).map(a=>sb.rpc('ranking',{p_aluno:a.id}).then(r=>{S.rank[a.id]=r.data||[]})));
+  if(!adm){S.lib={};await Promise.all(S.alunos.filter(a=>a.ativo).map(a=>sb.rpc('liberacoes',{p_aluno:a.id}).then(r=>{(r.data||[]).forEach(x=>{S.lib[x.data+'|'+x.turma_id+'|'+a.id]=!!x.ocupada})})))}
 }
 
 /* ---------- gravações ---------- */
@@ -589,7 +792,7 @@ const conqRow=c=>({id:c.id,aluno_id:c.sid||null,aluno_nome:c.nome,col:c.col,camp
 let authMode='login',authErr='',busy=false;
 const REGRAS=`<h3>1. Matrícula</h3><p>A matrícula é feita por este app. Menores de 18 anos são cadastrados pelo pai, mãe ou responsável, que recebe as cobranças e os avisos. Quem se matricula pelo app pode desistir em até 7 dias e recebe de volta o valor pago, descontadas as aulas feitas.</p>
 <h3>2. Pagamento</h3><p>Cada aluno tem seu plano e valor, que aparecem no app. O pagamento é feito direto ao professor, por Pix ou em dinheiro; o app não gera boleto nem faz cobrança, só registra o pagamento e guarda o comprovante. Depois do Pix, envie o comprovante pelo app; o pagamento vale quando o professor confirma. Não há multa nem juros por atraso. Com mais de 15 dias de atraso, o aluno pode ficar sem fazer aula até regularizar, com a vaga reservada por 30 dias. Falta do aluno não reduz a mensalidade. Reajuste no máximo uma vez por ano, avisado com 30 dias de antecedência.</p>
-<h3>3. Faltas e reposição</h3><p>Avise a falta pelo app com pelo menos 3 horas de antecedência para ter direito a repor a aula em até 30 dias, em turma com vaga. Falta sem aviso ou em cima da hora não dá reposição. Cada aluno pode ter até 2 reposições em aberto. Reposição não usada no prazo expira.</p>
+<h3>3. Faltas, reagendamento e reposição</h3><p>Se não puder ir, reagende pelo app com pelo menos 3 horas de antecedência: escolha outra aula com vaga ou guarde a aula como crédito para repor em até 30 dias.</p><p>Depois desse prazo, você ainda pode liberar sua vaga pelo app até o início da aula. Se outro aluno ocupar a vaga, a aula vira crédito para você. Se ninguém ocupar, conta como falta.</p><p>Falta sem aviso não dá reposição. Crédito não usado em 30 dias vence. Aula cancelada pelo professor sempre vira crédito.</p><p>Aulas feitas (mês cumprido) e mensalidade paga são controladas separadamente: a mensalidade continua devida mesmo com faltas.</p>
 <h3>4. Chuva e cancelamento</h3><p>Aula cancelada por chuva ou pelo professor nunca é perdida: vira reposição ou crédito. Com raio, a aula para na hora; se já tiverem passado 30 minutos, conta como dada.</p>
 <h3>5. Cancelamento da matrícula</h3><p>Você pode cancelar quando quiser, sem multa. O cancelamento vale a partir do mês seguinte; o mês já pago segue com aulas até o fim.</p>
 <h3>6. Conduta e saúde</h3><p>O aluno declara estar apto para atividade física e informa no cadastro o que o professor precisa saber sobre sua saúde. Use protetor solar e leve água. Crianças devem ser deixadas e buscadas por um adulto autorizado.</p>
@@ -635,7 +838,7 @@ function fCad(){
   <label for="ctj">Há quanto tempo joga?</label>${sel('ctj',['Nunca joguei','Menos de 6 meses','6 meses a 1 ano','1 a 3 anos','Mais de 3 anos'])}
   <label for="crq">Marca da raquete</label>${sel('crq',RAQ)}
   <label for="cob">Objetivo</label>${sel('cob',['Lazer','Condicionamento físico','Competir','Socializar'])}
-  <label for="chr">Dias e horários que prefere</label><input id="chr" placeholder="Ex.: seg e qua à noite">
+  <label>Quando pode treinar <span class="mut">(marque todos que servem)</span></label><div class="cks">${[1,2,3,4,5,6,0].map(x=>`<label class="ckc"><input type="checkbox" name="cpd" value="${x}"><span>${DIAS[x]}</span></label>`).join('')}</div><div class="cks" style="margin-top:8px">${PERIODOS.map(([x,l])=>`<label class="ckc"><input type="checkbox" name="cpp" value="${x}"><span>${l}</span></label>`).join('')}</div>
   <label for="ccm">Tamanho de camiseta</label>${sel('ccm',['Infantil 6','Infantil 8','Infantil 10','Infantil 12','Infantil 14','PP','P','M','G','GG','XGG'])}
   <label for="cem">Contato de emergência (nome e telefone)</label><input id="cem">
   <label for="csd">Algo de saúde que o professor precisa saber? <span class="mut">(opcional)</span></label><input id="csd" placeholder="Ex.: lesão no joelho, alergia, asma">
@@ -692,9 +895,9 @@ function render(){
     else{
       if(!ses||!meus.some(a=>a.id===ses.id))ses={role:'aluno',id:(meus.find(a=>a.ativo)||meus[0]).id};
       const a=A(ses.id);
-      const sw=`<div class="row" style="margin-bottom:12px;gap:8px">${meus.length>1?meus.map(x=>`<button class="btn sm ${x.id===a.id?'pri':''}" data-a="pick" data-id="${x.id}">${esc(first(x.nome))}</button>`).join(''):''}<button class="btn sm" data-a="addcad">+ Cadastrar ${meus.length?'outro aluno':'aluno'}</button></div>`;
+      const sw=meus.length>1?`<div class="row" style="margin-bottom:12px;gap:8px">${meus.map(x=>`<button class="btn sm ${x.id===a.id?'pri':''}" data-a="pick" data-id="${x.id}">${esc(first(x.nome))}</button>`).join('')}</div>`:'';
       if(a.status==='pendente')h=`<header><div class="in">${ball(52)}<div><h1>Minhas aulas</h1><p>${esc(a.nome)}</p></div><span class="sp"></span><button class="ic" data-a="menu" aria-label="Menu">⋯</button></div></header><main>${sw}<div class="card hero"><h2 style="font-size:32px">Cadastro enviado!</h2><p style="margin:8px 0 0">O professor vai confirmar a turma e o valor de ${esc(first(a.nome))}. Assim que ele aprovar, as aulas aparecem aqui.</p></div>${installCard()}</main>`;
-      else{h=vAluno().replace('<main>','<main>'+sw+(aview==='inicio'?installCard():''))}
+      else{h=vAluno().replace('<main>','<main>'+sw+(aview==='aulas'?installCard():''))}
     }
   }
   const f=document.activeElement&&document.activeElement.id==='busca';
@@ -715,6 +918,7 @@ function mark(k,sid){
   return Promise.all(ops);
 }
 
+const lkB=(b,on)=>{if(!b)return;b.disabled=!!on;if(on){b.dataset.t=b.textContent;b.textContent='Salvando…'}else if(b.dataset.t)b.textContent=b.dataset.t};
 /* =================== EVENTOS =================== */
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT')return;
@@ -737,11 +941,22 @@ document.addEventListener('click',async e=>{
       render();if(rows.length)ops.push(run(sb.from('presencas').upsert(rows)));await Promise.all(ops)}break;
     case'cancel':modal(fCancel(d.k));break;
     case'descancel':S.sess[d.k]='ok';render();await saveSess(d.k);toast('Aula reativada.',1);break;
-    case'marcarep':{const ap=A(ses.id);modal(`<div class="row"><h2>Marcar reposição</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div><p class="mut">Repondo a aula de ${fmtD(d.k.slice(0,10))}</p><div id="vagas"><p class="mut">Buscando aulas com vaga…</p></div>`);
-      const{data:vs,error}=await sb.rpc('aulas_com_vaga',{p_aluno:ap.id});const box=$('#vagas');if(!box)break;
-      if(error){box.innerHTML='<p class="err">Não consegui buscar as aulas agora. Tente de novo.</p>';break}
-      const ok=(vs||[]).filter(x=>x.vagas_livres>0);
-      box.innerHTML=ok.length?`<div class="list">${ok.map(x=>`<div class="it" style="display:flex"><span class="sp"><b>${fmtD(x.data)} · ${esc(x.hora)}</b><span class="mut">${esc(x.nivel)}${x.categoria?' · nível '+esc(x.categoria):''}${x.quadra?' · '+esc(x.quadra):''} · ${x.vagas_livres} vaga${x.vagas_livres>1?'s':''}</span></span><button class="btn sm pri" data-a="escolherep" data-k="${x.data}|${x.turma_id}" data-r="${d.k}">Escolher</button></div>`).join('')}</div><p class="mut">Prefira uma turma do seu nível${catAluno(ap)?' ('+catAluno(ap)+')':''}.</p>`:'<p>Nenhuma aula com vaga nos próximos 14 dias. Fale com o professor.</p>'}break;
+    case'marcarep':{const ap=A(ses.id),t=T(d.k.slice(11));modal(`<div class="row"><h2>Marcar reposição</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div><div class="card" style="margin:10px 0"><div class="mut">Repondo a aula de</div><h3 style="font-size:26px">${fmtLongo(d.k.slice(0,10))}${t?' · '+t.hora:''}</h3><p class="mut" style="margin:2px 0 0">Vale até ${fmtD(addD(d.k.slice(0,10),CRED_DIAS))}</p></div><div id="reagbox"><p class="mut">Buscando horários com vaga…</p></div>`);await opcoesReag(ap,d.k,'credito')}break;
+    case'dia':sheetDia(d.d);break;
+    case'calm':calMes=addM(calMes,+d.n);render();break;
+    case'reag':await abrirReag(d.k);break;
+    case'reagok':{const sid=ses.id,{data:od,turma_id:ot}=kSplit(d.k),{data:nd,turma_id:nt}=kSplit(d.n);lkB(b,1);
+      if(d.m==='trocar'&&(S.att[d.k]||{})[sid]!==2){const r1=await sb.from('presencas').insert({data:od,turma_id:ot,aluno_id:sid,status:2});if(r1.error){lkB(b,0);close();toast('O prazo para trocar esta aula terminou. Abra de novo para ver as opções.');await reload();render();break}(S.att[d.k]=S.att[d.k]||{})[sid]=2}
+      const r2=await sb.from('presencas').insert({data:nd,turma_id:nt,aluno_id:sid,status:3,rep_de:d.k});lkB(b,0);close();
+      if(r2.error){await reload();render();toast('Essa vaga acabou de ser ocupada. Sua aula ficou guardada como crédito: escolha outro horário em Aulas para repor.');break}
+      (S.att[d.n]=S.att[d.n]||{})[sid]=3;S.rep[d.n+'|'+sid]=d.k;calMes=mesOf(nd);aview='aulas';render();scrollTo(0,0);toast(`Aula remarcada para ${fmtD(nd).toLowerCase()}, ${(T(nt)||{}).hora||''}.`,1)}break;
+    case'guardar':{const{data,turma_id}=kSplit(d.k);lkB(b,1);const r=await sb.from('presencas').insert({data,turma_id,aluno_id:ses.id,status:2});lkB(b,0);close();
+      if(r.error){await reload();render();toast('O prazo para trocar esta aula terminou.');break}(S.att[d.k]=S.att[d.k]||{})[ses.id]=2;render();toast(`Aula guardada como crédito. Marque a reposição até ${fmtD(addD(data,CRED_DIAS))}.`,1)}break;
+    case'liberar':{const{data,turma_id}=kSplit(d.k);lkB(b,1);const r=await sb.from('presencas').insert({data,turma_id,aluno_id:ses.id,status:4});lkB(b,0);close();
+      if(r.error){await reload();render();toast('Não deu para liberar a vaga. Se a aula já começou, avise o professor no WhatsApp.');break}(S.att[d.k]=S.att[d.k]||{})[ses.id]=4;S.lib&&(S.lib[d.k+'|'+ses.id]=false);render();toast('Vaga liberada. Se outro aluno ocupar, a aula vira crédito para você.',1)}break;
+    case'desfaz':{const{data,turma_id}=kSplit(d.k);close();const r=await sb.from('presencas').delete().match({data,turma_id,aluno_id:ses.id});if(r.error){toast('Não deu para desfazer agora.');break}delete (S.att[d.k]||{})[ses.id];render();toast('Pronto, você está confirmado nessa aula.',1)}break;
+    case'alv':alView=d.v;render();break;
+    case'csv':baixarCsv();break;
     case'escolherep':{const{data,turma_id}=kSplit(d.k),rec=S.att[d.k]||(S.att[d.k]={});rec[ses.id]=3;S.rep[d.k+'|'+ses.id]=d.r;close();render();
       await run(sb.from('presencas').insert({data,turma_id,aluno_id:ses.id,status:3,rep_de:d.r}),'Não deu para marcar a reposição. Tente de novo ou fale com o professor.');toast('Reposição marcada! O professor já vê seu nome na turma.',1)}break;
     case'desmarcarep':{const{data,turma_id}=kSplit(d.k);delete (S.att[d.k]||{})[ses.id];delete S.rep[d.k+'|'+ses.id];render();await run(sb.from('presencas').delete().match({data,turma_id,aluno_id:ses.id}));toast('Reposição desmarcada. Você pode escolher outra aula.',1)}break;
@@ -826,6 +1041,8 @@ document.addEventListener('change',async e=>{
   if(t.dataset.a==='addsess'&&t.value){const k=t.dataset.k,rec=S.att[k]||(S.att[k]={}),a=A(t.value),pr=pendRep(a.id,k.slice(0,10)),ops=[];rec[a.id]=1;if(!S.sess[k])ops.push(saveSess(k));
     if(pr.length)S.rep[k+'|'+a.id]=pr[0];else if(a.tipo==='pacote'){a.creditos--;ops.push(saveCred(a))}
     render();ops.push(savePres(k,a.id));await Promise.all(ops).catch(()=>{});return}
+  if((t.name==='ppd'||t.name==='ppp')&&ses){const a=A(ses.id);a.pref_dias=[...document.querySelectorAll('[name=ppd]:checked')].map(x=>+x.value);a.pref_periodos=[...document.querySelectorAll('[name=ppp]:checked')].map(x=>x.value);
+    const r=await sb.from('alunos').update({pref_dias:a.pref_dias,pref_periodos:a.pref_periodos}).eq('id',a.id);toast(r.error?'Não deu para salvar agora. Tente de novo.':'Preferências salvas.',!r.error);return}
   if(t.type!=='file'||!t.files[0])return;
   try{
   if(t.id==='qf'){pendFoto=await readImg(t.files[0],1400,'image/jpeg');const p=$('#qfp');p.src=pendFoto;p.style.display='block'}
@@ -859,7 +1076,7 @@ document.addEventListener('submit',async e=>{
   }else if(f.id==='fcad'){
     if(!v('cn')||!v('cb')){$('#cerr').textContent='Preencha o nome e a data de nascimento.';return}
     lock(true);const id=uid();
-    const row={id,conta_id:me.id,nome:v('cn'),nasc:v('cb'),tel:v('ct').replace(/\D/g,'')||null,instagram:v('cig')||null,nivel:v('cnv')||'Iniciante',tempo_jogo:v('ctj')||null,raquete:v('crq')||null,objetivo:v('cob')||null,horarios:v('chr')||null,camiseta:v('ccm')||null,emergencia:v('cem')||null,saude:v('csd')||null,como_conheceu:v('ccc')||null};
+    const row={id,conta_id:me.id,nome:v('cn'),nasc:v('cb'),tel:v('ct').replace(/\D/g,'')||null,instagram:v('cig')||null,nivel:v('cnv')||'Iniciante',tempo_jogo:v('ctj')||null,raquete:v('crq')||null,objetivo:v('cob')||null,pref_dias:[...document.querySelectorAll('[name=cpd]:checked')].map(x=>+x.value),pref_periodos:[...document.querySelectorAll('[name=cpp]:checked')].map(x=>x.value),camiseta:v('ccm')||null,emergencia:v('cem')||null,saude:v('csd')||null,como_conheceu:v('ccc')||null};
     await run(sb.from('alunos').insert(row),'Não foi possível enviar o cadastro. Confira a internet e tente de novo.');
     if(pendPerfil){try{const path=await upload('fotos',`perfil/${id}/${Date.now()}.jpg`,pendPerfil);await run(sb.from('alunos').update({foto_path:path}).eq('id',id))}catch(x){}}
     showCad=false;await reload();ses={role:'aluno',id};render();scrollTo(0,0);toast('Cadastro enviado! O professor vai confirmar.',1);
@@ -999,7 +1216,7 @@ function depoimentosHtml(s){const ls=String(s.depoimentos||'').split('\n').map(x
 function contatoHtml(s,w,prof){return `<div class="card"><h3 style="font-size:24px">Fale com o professor ${esc(prof)}</h3><div class="row" style="margin-top:10px">${w?`<a class="btn wa" target="_blank" rel="noopener" href="${zapUrl(w,geralMsg(prof))}">WhatsApp</a>`:''}${isTodo(s.instagram)?'':`<a class="btn" target="_blank" rel="noopener" href="https://instagram.com/${encodeURIComponent(String(s.instagram).replace(/^@/,''))}">${igIco} @${esc(String(s.instagram).replace(/^@/,''))}</a>`}</div></div>`}
 const geralMsg=prof=>`Olá, professor ${prof}! Quero marcar uma aula experimental de beach tennis.\nMeu nome é: \nNível (se já joga): \nDias e horários que prefiro: `;
 function faqHtml(){const it=[['Se chover, a aula acontece?','Com chuva forte, raio ou quadra sem condição, o professor cancela pelo app e todos são avisados. Aula cancelada nunca é perdida: vira reposição ou crédito.'],
-  ['Como funciona a reposição?','Quem avisa a falta pelo app com pelo menos 3 horas de antecedência pode repor a aula em até 30 dias, em uma turma com vaga. O próprio aluno marca a reposição pelo app.'],
+  ['Como funciona a reposição?','Com pelo menos 3 horas de antecedência, o aluno reagenda pelo app para outra aula com vaga ou guarda a aula como crédito por 30 dias. Depois disso, ele pode liberar a vaga: se outro aluno ocupar, ganha o crédito; se ninguém ocupar, conta como falta.'],
   ['Como é o pagamento?','Cada aluno tem seu plano e valor. O pagamento é feito direto ao professor, por Pix ou em dinheiro, e o comprovante é enviado pelo app.'],
   ['Posso cancelar?','Pode, quando quiser e sem multa. O cancelamento vale a partir do mês seguinte.']];
   return `<div class="card"><h3 style="font-size:24px;margin-bottom:6px">Dúvidas frequentes</h3>${it.map(([q,r])=>`<details class="faq"><summary>${q}</summary><p>${r}</p></details>`).join('')}<button class="btn" data-a="regras" style="margin-top:10px">Ler o regulamento completo</button></div>`}
