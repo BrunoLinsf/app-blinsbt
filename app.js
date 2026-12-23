@@ -231,16 +231,11 @@ function vPainel(){
   const tipos=[['mensal','Mensalidade'],['pacote','Pacote'],['avulsa','Avulsa']].map(([k,l])=>[l,at.filter(a=>a.tipo===k).length]);
   const tf=S.turmas.filter(t=>t.tipo!=='livre').map(t=>{let p=0,f=0;for(const k in S.att){if(!k.endsWith('|'+t.id)||!k.startsWith(m)||S.sess[k]!=='ok')continue;for(const v of Object.values(S.att[k]))v===1?p++:f++}return[tName(t)+' · '+t.nivel,p+f?Math.round(100*p/(p+f)):0]});
   const bars=(arr,max,suf='')=>arr.map(([l,v])=>`<div style="margin:8px 0"><div class="row"><span>${esc(l)}</span><span class="sp"></span><b>${v}${suf}</b></div><div class="bar"><i style="width:${max?100*v/max:0}%"></i></div></div>`).join('');
-  return `<h2 style="font-size:30px;margin-bottom:12px">${fmtM(m)}: ${at.length} aluno${at.length===1?'':'s'} ativo${at.length===1?'':'s'}, ${aulas} aula${aulas===1?'':'s'} dada${aulas===1?'':'s'}</h2>
-  <div class="kpis"><div class="card"><div class="big">${at.length}</div><div class="mut">alunos ativos</div></div><div class="card"><div class="big">${aulas}</div><div class="mut">aulas dadas no mês${canc?` · ${canc} canceladas`:''}</div></div><div class="card"><div class="big" style="color:var(--ok)">${brl(rec)}</div><div class="mut">recebido no mês</div></div><div class="card"><div class="big" style="color:var(--coral)">${brl(ab)}</div><div class="mut">em aberto</div></div><div class="card"><div class="big">${freq}%</div><div class="mut">frequência média</div></div></div>
+  return `${painelTopo(m,at)}
   ${(()=>{const cnt={A:0,B:0,C:0,D:0,'':0};at.forEach(a=>cnt[catAluno(a)]++);const tot=at.length;if(!tot||!S.turmas.some(t=>t.categoria))return '';
     const rows=['D','C','B','A'].map(c=>`<div style="margin:8px 0"><div class="row"><span>${catBadge(c)} <span style="margin-left:4px">Nível ${c}${c==='D'?' · iniciante':c==='A'?' · avançado':''}</span></span><span class="sp"></span><b>${cnt[c]} aluno${cnt[c]===1?'':'s'} · ${Math.round(100*cnt[c]/tot)}%</b></div><div class="bar"><i class="bc-${c}" style="width:${100*cnt[c]/tot}%"></i></div></div>`).join('');
     const pts=at.reduce((x,a)=>x+(RANKC[catAluno(a)]||0),0),nCat=tot-cnt[''],media=nCat?pts/nCat:0,ml=media?['D','D','C','B','A'][Math.round(media)]:'—';
     return `<div class="card"><h3 style="font-size:22px">Nível geral dos alunos</h3><p class="mut" style="margin:2px 0 6px">Pelo nível da turma de cada aluno (se estiver em mais de uma, conta a mais avançada). Média da turma: <b>nível ${ml}</b>.</p>${rows}${cnt['']?`<p class="mut" style="margin:6px 0 0">${cnt['']} aluno(s) em turma sem nível definido.</p>`:''}</div>`})()}
-  <div class="card"><h3 style="font-size:22px">Precisam de atenção</h3>
-  ${sum.map(({a,s})=>`<div class="it" style="display:flex;gap:10px;align-items:center;padding:8px 0"><span class="av">${esc(ini(a.nome))}</span><span class="sp"><b>${esc(a.nome)}</b><span class="mut">Sem vir desde ${s.last?fmtD(s.last):'o início'}</span></span><a class="btn sm" target="_blank" rel="noopener" href="${wa(a,`Oi ${first(a.nome)}! Senti sua falta nas aulas. Tá tudo bem? Bora voltar pra quadra essa semana?`)}">Chamar</a></div>`).join('')}
-  ${pac.map(a=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0"><span class="av">${esc(ini(a.nome))}</span><span class="sp"><b>${esc(a.nome)}</b><span class="mut">Pacote acabando: ${a.creditos} crédito(s)</span></span><button class="btn sm" data-a="renovar" data-id="${a.id}">+ Pacote</button></div>`).join('')}
-  ${!sum.length&&!pac.length?'<p class="mut">Tudo certo por aqui.</p>':''}</div>
   ${(()=>{const rs=(S.relatos||[]).filter(r=>r.data>=addD(TODAY,-120));if(!rs.length)return '';const mel=FUND2.map(f=>[f,rs.filter(r=>r.notas[f]==='melhorar').length]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]),bem=FUND2.map(f=>[f,rs.filter(r=>r.notas[f]==='bem').length]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]);
     return `<div class="card"><h3 style="font-size:22px">O que a turma sente nos torneios</h3><p class="mut" style="margin:2px 0 6px">${rs.length} relato${rs.length>1?'s':''} nos últimos 4 meses. Use para escolher o tema dos treinos.</p>${mel.length?`<b>Precisa melhorar</b>${bars(mel,Math.max(...mel.map(x=>x[1])),' aluno(s)')}`:''}${bem.length?`<b style="display:block;margin-top:12px">Está indo bem</b>${bars(bem,Math.max(...bem.map(x=>x[1])),' aluno(s)')}`:''}</div>`})()}
   <div class="card"><h3 style="font-size:22px">Frequência por turma no mês</h3>${bars(tf,100,'%')}</div>
@@ -720,6 +715,78 @@ function baixarCsv(){
 }
 
 const prefTxt=a=>[(a.pref_dias||[]).slice().sort((x,y)=>((x+6)%7)-((y+6)%7)).map(d=>DIAS[d]).join(', '),(a.pref_periodos||[]).map(v=>(PERIODOS.find(p=>p[0]===v)||[,''])[1]).join(', ')].filter(Boolean).join(' · ');
+
+/* ---------- PROFESSOR: PAINEL (gráficos de gestão) ---------- */
+const mesesAte=(m,n)=>{const o=[];for(let i=n-1;i>=0;i--)o.push(addM(m,-i));return o};
+const MCURTO=m=>MESES[+m.slice(5)-1];
+/* gráfico de barras em SVG: grupos por mês, uma barra por série; valores escritos no topo */
+function svgBarras(labels,series,fmt){
+  const W=340,H=180,pl=6,pr=6,pt=22,pb=26,n=labels.length,k=series.length,gw=(W-pl-pr)/n,bw=Math.min(26,(gw-10)/k);
+  const max=Math.max(1,...series.flatMap(s=>s.vals));
+  let g='';labels.forEach((l,i)=>{const x0=pl+gw*i+(gw-bw*k-(k-1)*3)/2;
+    series.forEach((s,j)=>{const v=s.vals[i],h=(H-pt-pb)*v/max,x=x0+j*(bw+3),y=H-pb-h;
+      g+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(h,v?1.5:0).toFixed(1)}" rx="3" fill="${s.cor}"><title>${s.nome} · ${l}: ${fmt(v)}</title></rect>`;
+      if(v)g+=`<text x="${(x+bw/2).toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="${k>1?9:11}" fill="currentColor" font-weight="700">${fmt(v)}</text>`});
+    g+=`<text x="${(pl+gw*i+gw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mut)">${l}</text>`});
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(series.map(s=>s.nome).join(' e '))} por mês" style="display:block;color:var(--ink);max-height:260px;margin:0 auto"><line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line)"/>${g}</svg>
+  ${k>1?`<div class="leg">${series.map(s=>`<span><i style="background:${s.cor};border-color:${s.cor}"></i>${s.nome}</span>`).join('')}</div>`:''}`;
+}
+const kbrl=v=>v>=1000?'R$'+(v/1000).toFixed(v>=10000?0:1).replace('.',',')+'k':'R$'+Math.round(v);
+function painelTopo(m,at){
+  const ms=mesesAte(m,6),hoje=new Date();
+  /* financeiro */
+  const fin=ms.map(mm=>{let dev=0,rec=0;at.forEach(a=>{if(a.desde&&a.desde.slice(0,7)>mm)return;const c=cobr(a,mm);dev+=c.due;rec+=Math.min(c.pago,c.due||c.pago)});rec=S.pays.filter(p=>p.mes===mm&&p.status!=='analise').reduce((s,p)=>s+p.valor,0);return{dev,rec}});
+  const rec=fin[5].rec,ab=at.reduce((s,a)=>s+cobr(a,m).falta,0);
+  const atras=at.map(a=>({a,c:cobr(a,m)})).filter(x=>x.c.st==='atrasado');
+  const analise=S.pays.filter(p=>p.status==='analise').length;
+  const prox=addM(m,1),prev=at.filter(a=>a.tipo==='mensal').reduce((s,a)=>s+valorEm(a,prox),0);
+  /* presença e reagendamentos (pelos estados de cada aula) */
+  const pres=ms.map(mm=>{let f=0,x=0;at.forEach(a=>{const r=resumoMes(a,mm);f+=r.c.feita;x+=r.c.falta});return{f,x,p:f+x?Math.round(100*f/(f+x)):0}});
+  const rg={prazo:0,cred:0,ocup:0,semocup:0,sem:0};
+  at.forEach(a=>aulasMes(a,m).filter(z=>z.orig).forEach(z=>{const v=(S.att[z.k]||{})[a.id],e=z.e;
+    if(v===2)e.st==='remarcada'?rg.prazo++:rg.cred++;else if(v===4)ocupada(z.k,a.id)?rg.ocup++:(e.st==='falta'?rg.semocup++:0);else if(v===0)rg.sem++}));
+  const rgT=rg.prazo+rg.cred+rg.ocup+rg.semocup+rg.sem;
+  /* ocupação das turmas */
+  const oc=S.turmas.filter(t=>t.tipo!=='livre').map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length;return{t,n,v:t.vagas||0}}).sort((x,y)=>(y.n/(y.v||1))-(x.n/(x.v||1)));
+  const livres=oc.reduce((s,o)=>s+Math.max(0,o.v-o.n),0),lot=oc.filter(o=>o.v&&o.n>=o.v).length;
+  /* créditos */
+  const cr=at.map(a=>({a,r:pendRep(a.id)})).filter(x=>x.r.length),crTot=cr.reduce((s,x)=>s+x.r.length,0);
+  const vence=cr.flatMap(({a,r})=>r.map(k=>({a,k,ate:addD(k.slice(0,10),CRED_DIAS)}))).filter(x=>x.ate>=TODAY&&x.ate<=addD(TODAY,7)).sort((x,y)=>x.ate.localeCompare(y.ate));
+  /* risco de sair */
+  const risco=[];at.forEach(a=>{if(a.desde&&a.desde>addD(TODAY,-21))return;const s=stats(a.id),L=[...aulasMes(a,addM(m,-1)),...aulasMes(a,m)].filter(z=>z.orig&&z.d<=TODAY&&['feita','falta'].includes(finalSt(z.e)));
+    const ult=L.slice(-2),seg=ult.length===2&&ult.every(z=>finalSt(z.e)==='falta'),rec30=L.filter(z=>z.d>=addD(TODAY,-30)),p30=rec30.filter(z=>finalSt(z.e)==='feita').length;
+    const motivo=!s.last||s.last<addD(TODAY,-14)?`Sem vir desde ${s.last?fmtD(s.last):'o início'}`:seg?'Faltou as 2 últimas aulas':rec30.length>=3&&p30/rec30.length<.6?`Veio a ${p30} de ${rec30.length} aulas em 30 dias`:'';
+    if(motivo)risco.push({a,motivo})});
+  const pac=at.filter(a=>a.tipo==='pacote'&&a.creditos<=2);
+  const pior=atras.length?`${atras.length} aluno${atras.length>1?'s':''} com mensalidade atrasada`:risco.length?`${risco.length} aluno${risco.length>1?'s':''} em risco de sair`:'nada urgente';
+  const linha=(av,t,s,btn)=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span class="av">${esc(ini(av.nome))}</span><span class="sp"><b style="display:block">${esc(av.nome)}</b><span class="mut" style="display:block">${s}</span></span>${btn}</div>`;
+  return `<h2 style="font-size:30px;margin-bottom:4px">${fmtM(m)}</h2><p style="margin:0 0 12px">Presença de <b>${pres[5].p}%</b>, <b>${brl(rec)}</b> recebidos e ${pior}.</p>
+  <div class="kpis"><div class="card"><div class="big">${at.length}</div><div class="mut">alunos ativos</div></div><div class="card"><div class="big">${pres[5].p}%</div><div class="mut">presença no mês</div></div><div class="card"><div class="big" style="color:var(--ok)">${brl(rec)}</div><div class="mut">recebido no mês</div></div><div class="card"><div class="big" style="color:${ab?'var(--coral)':'inherit'}">${brl(ab)}</div><div class="mut">em aberto${analise?` · ${analise} comprovante(s) para conferir`:''}</div></div></div>
+
+  <div class="card"><div class="row"><h3 style="font-size:22px">Financeiro</h3><span class="sp"></span><span class="mut">últimos 6 meses</span></div>
+  ${svgBarras(ms.map(MCURTO),[{nome:'Devido',vals:fin.map(x=>x.dev),cor:'var(--line)'},{nome:'Recebido',vals:fin.map(x=>x.rec),cor:'var(--ok)'}],kbrl)}
+  <p style="margin:10px 0 0">Previsão de ${MESN[+prox.slice(5)-1].toLowerCase()}: <b>${brl(prev)}</b> em mensalidades${at.some(a=>a.tipo!=='mensal')?' (sem contar pacotes e avulsas)':''}.</p>
+  ${atras.length?`<h4 style="margin:12px 0 0">Atrasados</h4>${atras.map(({a,c})=>linha(a,'',`Em aberto ${brl(c.falta)} · venceu dia ${a.venc}`,`<a class="btn sm" target="_blank" rel="noopener" href="${wa(a,`Oi ${first(a.nome)}! Tudo bem? Passando para lembrar da mensalidade de ${MESN[+m.slice(5)-1].toLowerCase()} (${brl(c.falta)}). Pix: ${S.cfg.pix}. Depois é só mandar o comprovante pelo app. Obrigado!`)}">Lembrar</a>`)).join('')}`:''}</div>
+
+  <div class="card"><div class="row"><h3 style="font-size:22px">Presença</h3><span class="sp"></span><span class="mut">% das aulas feitas</span></div>
+  ${svgBarras(ms.map(MCURTO),[{nome:'Presença',vals:pres.map(x=>x.p),cor:'var(--sea)'}],v=>v+'%')}
+  <p class="mut" style="margin:8px 0 0">Aula trocada no prazo conta pela aula nova. Aulas ainda por acontecer ficam de fora.</p></div>
+
+  <div class="card"><h3 style="font-size:22px">Reagendamentos em ${MESN[+m.slice(5)-1].toLowerCase()}</h3>
+  ${rgT?`<div class="stk">${[[rg.prazo,'cf'],[rg.cred,'cc'],[rg.ocup,'cr'],[rg.semocup,'cx'],[rg.sem,'cn']].filter(x=>x[0]).map(([v,c])=>`<i class="sg ${c}" style="flex:${v}"></i>`).join('')}</div>
+  ${[[rg.prazo,'cf','Trocaram de dia no prazo'],[rg.cred,'cc','Guardaram como crédito'],[rg.ocup,'cr','Liberaram a vaga e alguém ocupou'],[rg.semocup,'cx','Liberaram a vaga e ninguém ocupou (falta)'],[rg.sem,'cn','Faltaram sem avisar']].map(([v,c,l])=>`<div class="row" style="padding:5px 0"><span class="leg" style="margin:0"><span><i class="${c}"></i>${l}</span></span><span class="sp"></span><b>${v}</b></div>`).join('')}`:'<p class="mut" style="margin:4px 0 0">Nenhuma troca ou falta registrada neste mês.</p>'}</div>
+
+  <div class="card"><div class="row"><h3 style="font-size:22px">Ocupação das turmas</h3><span class="sp"></span><span class="mut">${livres} vaga${livres===1?'':'s'} livre${livres===1?'':'s'}${lot?` · ${lot} lotada${lot>1?'s':''}`:''}</span></div>
+  ${oc.map(o=>`<div style="margin:9px 0"><div class="row"><span>${esc(tName(o.t))} · ${esc(o.t.nivel)}${catBadge(o.t.categoria)}</span><span class="sp"></span><b>${o.n}/${o.v}</b></div><div class="bar"><i style="width:${o.v?Math.min(100,100*o.n/o.v):0}%;background:${o.v&&o.n>=o.v?'var(--coral)':'var(--sea)'}"></i></div></div>`).join('')||'<p class="mut">Nenhuma turma cadastrada.</p>'}</div>
+
+  <div class="card"><div class="row"><h3 style="font-size:22px">Créditos de aula em aberto</h3><span class="sp"></span><b>${crTot}</b></div>
+  ${vence.length?`<p class="mut" style="margin:4px 0 0">Vencem nos próximos 7 dias:</p>${vence.map(({a,k,ate})=>linha(a,'',`Aula de ${fmtD(k.slice(0,10))} · vence ${fmtD(ate)}`,`<a class="btn sm" target="_blank" rel="noopener" href="${wa(a,`Oi ${first(a.nome)}! Você tem uma aula para repor que vence ${fmtD(ate).toLowerCase()}. Marca pelo app, na aba Aulas, em "Aulas para repor". Te espero!`)}">Avisar</a>`)).join('')}`:`<p class="mut" style="margin:4px 0 0">${crTot?'Nenhum vence nos próximos 7 dias.':'Ninguém tem aula para repor.'}</p>`}</div>
+
+  <div class="card"><h3 style="font-size:22px">Alunos em risco de sair</h3><p class="mut" style="margin:2px 0 4px">Sem vir há 14 dias, faltou as 2 últimas aulas ou veio a menos de 60% das aulas em 30 dias.</p>
+  ${risco.map(({a,motivo})=>linha(a,'',motivo,`<a class="btn sm" target="_blank" rel="noopener" href="${wa(a,`Oi ${first(a.nome)}! Senti sua falta nas aulas. Tá tudo bem? Se precisar, dá para trocar o horário pelo app. Bora voltar!`)}">WhatsApp</a>`)).join('')}
+  ${pac.map(a=>linha(a,'',`Pacote acabando: ${a.creditos} crédito(s)`,`<button class="btn sm" data-a="renovar" data-id="${a.id}">+ Pacote</button>`)).join('')}
+  ${!risco.length&&!pac.length?'<p class="mut" style="margin:4px 0 0">Ninguém em risco agora.</p>':''}</div>`;
+}
 
 
 /* =================== SUPABASE =================== */
