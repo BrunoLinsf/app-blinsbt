@@ -972,7 +972,13 @@ let me=null;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
 
 function toast(t,ok){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el)}el.textContent=t;el.className=ok?'ok on':'on';clearTimeout(el._t);el._t=setTimeout(()=>el.className='',ok?2500:5000)}
-async function run(p,msg){const r=await p;if(r&&r.error){console.error(r.error);toast(msg||'Não foi possível salvar. Confira a internet e tente de novo.');reload().then(render).catch(()=>{});throw r.error}return r}
+const COL_SQL={divulgar:'post-horarios.txt',data_unica:'extras.txt',dias_fixos:'dias-fixos.txt',pref_dias:'reagendamento.txt',pref_periodos:'reagendamento.txt',publico_alvo:'pagina-publica.txt',duracao:'pagina-publica.txt',site:'pagina-publica.txt'};
+function errMsg(e){const t=((e&&(e.message||''))+' '+(e&&e.details||'')).toLowerCase(),c=(t.match(/'([a-z_]+)' column|column "?([a-z_]+)"?/)||[]).slice(1).find(Boolean);
+  if(c&&(/schema cache|does not exist|could not find/.test(t)))return `O banco ainda não tem o campo "${c}". Rode no Supabase o script ${COL_SQL[c]||'mais recente'} e tente de novo.`;
+  if(/failed to fetch|network|load failed/.test(t))return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+  if(/row-level security|permission denied|violates/.test(t))return 'O banco recusou a alteração ('+((e&&e.message)||'regra de segurança')+').';
+  return 'Não foi possível salvar: '+((e&&e.message)||'erro desconhecido');}
+async function run(p,msg){const r=await p;if(r&&r.error){console.error(r.error);toast(msg||errMsg(r.error));reload().then(render).catch(()=>{});throw r.error}return r}
 async function all(q){let out=[],from=0;for(;;){const{data,error}=await q().range(from,from+999);if(error)throw error;out=out.concat(data||[]);if(!data||data.length<1000)break;from+=1000}return out}
 
 const signedCache={};
