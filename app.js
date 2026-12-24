@@ -1360,24 +1360,38 @@ async function agendaPublica(){
   $('#app').innerHTML=`<header><div class="in">${ball(76)}<div><h1>B Lins BT</h1><p>Agenda de horários · beach tennis</p></div></div></header><main class="pubmain"><p class="mut">Carregando horários…</p></main>`;
   let data;try{data=await pubData()}catch(e){$('main').innerHTML='<div class="card"><p>Não consegui carregar a agenda agora. Tente de novo em instantes.</p></div>';return}
   const hs=data.horarios||[],prof=data.prof||'Bruno',w=data.whatsapp||'',s=siteCfg(data.site),comAula=new Set(data.dias_com_aula||[]);
-  const msg=h=>{const dur=durOf(h,s);return `Olá, professor ${prof}! Vi na agenda ${h.tipo==='livre'?'o horário livre':'a vaga'} de ${diasTxt(h.dias)}, ${fmtFaixa(h.hora,dur)}${h.quadra?', '+h.quadra:''}${h.tipo==='turma'?' ('+(/^turma/i.test(h.nome)?h.nome:'turma '+h.nome)+')':''}${h.categoria||h.genero?' — '+[nivelTxt(h.categoria),pubTxt(h.genero)].filter(Boolean).join(', '):''} e quero marcar uma aula experimental.\nMeu nome é: `};
-  const card=h=>{const dur=durOf(h,s),lv=h.tipo==='livre';
-    return `<div class="pcard"><div class="ptime"><b>${esc(fmtFaixa(h.hora,dur))}</b><span>${esc(diasTxt(h.dias))}</span></div>
+  const msg=(h,d)=>{const dur=durOf(h,s);return `Olá, professor ${prof}! Vi na agenda ${h.tipo==='livre'?'o horário livre':'a vaga'} de ${d?fmtLongo(d).toLowerCase():diasTxt(h.dias)}, ${fmtFaixa(h.hora,dur)}${h.quadra?', '+h.quadra:''}${h.tipo==='turma'?' ('+(/^turma/i.test(h.nome)?h.nome:'turma '+h.nome)+')':''}${h.categoria||h.genero?' — '+[nivelTxt(h.categoria),pubTxt(h.genero)].filter(Boolean).join(', '):''} e quero marcar uma aula experimental.\nMeu nome é: `};
+  const card=(h,d)=>{const dur=durOf(h,s),lv=h.tipo==='livre';
+    return `<div class="pcard"><div class="ptime"><b>${esc(fmtFaixa(h.hora,dur))}</b><span>toda ${esc(diasTxt(h.dias).replace(/ \+ /g,' e '))}</span></div>
     <div class="pinfo"><b>${lv?'Horário livre':esc(h.nome)}${catBadge(h.categoria)}</b>
     <span class="pdesc">${esc([nivelTxt(h.categoria),pubTxt(h.genero)].filter(Boolean).join(' · ')||(lv?'Aberto':''))}</span>
     <span class="mut">${lv?'Sem turma neste horário: pode ser sua aula experimental, uma aula particular ou o começo de uma nova turma.':`${h.vagas_livres} vaga${h.vagas_livres>1?'s':''} disponíve${h.vagas_livres>1?'is':'l'}`}${h.quadra?' · '+esc(h.quadra):''}</span></div>
-    ${w?`<a class="btn pri pbtn" target="_blank" rel="noopener" href="${zapUrl(w,msg(h))}">Quero este horário</a>`:''}</div>`};
+    ${w?`<a class="btn pri pbtn" target="_blank" rel="noopener" href="${zapUrl(w,msg(h,d))}">Quero este horário</a>`:''}</div>`};
   let fN='',fG='';
   const ok=h=>(!fN||h.categoria===fN)&&(!fG||(fG==='Kids'?h.genero==='Kids':(h.genero===fG||h.genero==='Misto')));
+  /* calendário: os horários semanais projetados nas próximas 8 semanas */
+  const FIM=addD(TODAY,55);let selD=null,calM=mesOf(TODAY);
+  const doDia=d=>{const wd=pd(d).getDay(),agora=new Date();return hs.filter(h=>(h.dias||[]).includes(wd)&&ok(h)&&(d!==TODAY||inicioDt(d,{hora:h.hora})>agora)).sort((x,y)=>x.hora.localeCompare(y.hora))};
+  const proxCom=from=>{for(let d=from;d<=FIM;d=addD(d,1))if(doDia(d).length)return d;return null};
   const draw=()=>{
-    const any=hs.some(ok),filtrando=fN||fG;
-    const dias=[1,2,3,4,5,6,0].map(d=>{const l=hs.filter(h=>(h.dias||[]).includes(d)&&ok(h)).sort((x,y)=>x.hora.localeCompare(y.hora));
-      if(l.length)return `<div class="card pday"><h3>${DNOME[d]}</h3>${l.map(card).join('')}</div>`;
-      if(filtrando)return '';
-      return `<div class="card pday vazio"><h3>${DNOME[d]}</h3><p class="mut">${comAula.has(d)?'Sem vagas abertas no momento.':'Sem aulas neste dia.'}</p></div>`}).join('');
-    $('#pubdias').innerHTML=any||!filtrando?dias:`<div class="card"><p style="margin:0 0 10px"><b>Nenhum horário com esse filtro.</b> Pode ser que um horário novo sirva para você.</p><div class="row"><button class="btn" data-clear="1">Limpar filtros</button>${w?`<a class="btn wa" target="_blank" rel="noopener" href="${zapUrl(w,geralMsg(prof))}">Perguntar no WhatsApp</a>`:''}</div></div>`;
+    const filtrando=fN||fG;
+    if(!selD||selD<TODAY||!doDia(selD).length){selD=proxCom(TODAY);if(selD)calM=mesOf(selD)}
     document.querySelectorAll('[data-fn]').forEach(b=>{b.classList.toggle('pri',b.dataset.fn===fN);b.setAttribute('aria-pressed',b.dataset.fn===fN)});
-    document.querySelectorAll('[data-fg]').forEach(b=>{b.classList.toggle('pri',b.dataset.fg===fG);b.setAttribute('aria-pressed',b.dataset.fg===fG)})};
+    document.querySelectorAll('[data-fg]').forEach(b=>{b.classList.toggle('pri',b.dataset.fg===fG);b.setAttribute('aria-pressed',b.dataset.fg===fG)});
+    if(!selD){$('#pubdias').innerHTML=`<div class="card"><p style="margin:0 0 10px"><b>${filtrando?'Nenhum horário com esse filtro.':'Nenhum horário com vaga nas próximas semanas.'}</b> Pode ser que um horário novo sirva para você.</p><div class="row">${filtrando?'<button class="btn" data-clear="1">Limpar filtros</button>':''}${w?`<a class="btn wa" target="_blank" rel="noopener" href="${zapUrl(w,geralMsg(prof))}">Perguntar no WhatsApp</a>`:''}</div></div>`;return}
+    const[y,mo]=calM.split('-').map(Number),f0=new Date(y,mo-1,1).getDay(),n=new Date(y,mo,0).getDate();
+    let c='';for(let i=0;i<f0;i++)c+='<span></span>';
+    for(let i=1;i<=n;i++){const d=`${calM}-${pad(i)}`,fora=d<TODAY||d>FIM,l=fora?[]:doDia(d),hoje=d===TODAY;
+      if(!l.length){const lot=!fora&&!filtrando&&comAula.has(pd(d).getDay());c+=`<span class="cd${lot?' plot':''}${hoje?' ch':''}" ${lot?'title="Turmas lotadas"':''}>${i}${lot?'<small>lotado</small>':''}</span>`;continue}
+      c+=`<button class="cd pv${d===selD?' psel':''}${hoje?' ch':''}" data-pd="${d}" aria-pressed="${d===selD}" aria-label="${fmtLongo(d)}: ${l.length} horário${l.length>1?'s':''}">${i}<small>${l.length} hor.</small></button>`}
+    const l=doDia(selD),prox=proxCom(addD(selD,1));
+    $('#pubdias').innerHTML=`<div class="card cal pcal"><div class="calh"><button class="btn ic2" data-cm="-1" aria-label="Mês anterior" ${calM<=mesOf(TODAY)?'disabled':''}>‹</button><h3>${fmtM(calM)}</h3><button class="btn ic2" data-cm="1" aria-label="Próximo mês" ${calM>=mesOf(FIM)?'disabled':''}>›</button></div>
+      <div class="calg">${['dom','seg','ter','qua','qui','sex','sáb'].map(x=>`<span class="cw">${x}</span>`).join('')}${c}</div>
+      <div class="leg"><span><i class="lpv"></i>Com horário</span><span><i class="lsel"></i>Dia escolhido</span>${filtrando?'':'<span><i class="lplot"></i>Lotado</span>'}</div>
+      <p class="mut" style="margin:6px 0 0">Os horários se repetem toda semana. Toque num dia para ver os horários dele.</p></div>
+    <div class="card pday" id="pdia"><h3>${fmtLongo(selD)}</h3><p class="mut" style="margin:0 0 4px">${l.length} horário${l.length>1?'s':''} com vaga</p>${l.map(h=>card(h,selD)).join('')}
+      ${prox?`<button class="btn" data-pd="${prox}" style="margin-top:10px;width:100%">Próximo dia com horário: ${fmtD(prox).toLowerCase()} ›</button>`:''}</div>`;
+  };
   const linhaExp=(k,l)=>`<div class="xrow"><span>${l}</span><b>${esc(sv(s,k))}</b></div>`;
   const precos=isTodo(s.preco_grupo)&&isTodo(s.preco_particular)?`<p style="margin:6px 0 0"><b>Valores e planos pelo WhatsApp.</b> Cada aluno tem seu plano: mensalidade, pacote de aulas ou aula avulsa.</p>`
     :`${linhaExp('preco_grupo','Turma em grupo')}${linhaExp('preco_particular','Aula particular')}<p class="mut" style="margin:6px 0 0">Planos de mensalidade, pacote ou aula avulsa. Detalhes pelo WhatsApp.</p>`;
@@ -1391,13 +1405,13 @@ async function agendaPublica(){
   <div class="card"><b>Filtrar horários</b>
     <div class="frow"><span class="mut">Nível</span>${[['','Todos'],['D','D · iniciante'],['C','C'],['B','B'],['A','A · avançado']].map(([v,l])=>`<button class="btn" data-fn="${v}">${l}</button>`).join('')}</div>
     <div class="frow"><span class="mut">Para</span>${[['','Todos'],['Feminino','Feminino'],['Masculino','Masculino'],['Kids','Kids']].map(([v,l])=>`<button class="btn" data-fg="${v}">${l}</button>`).join('')}</div>
-    <p class="mut" style="margin:10px 0 0">Níveis do beach tennis: ${catBadge('D')} iniciante, ${catBadge('C')}, ${catBadge('B')} e ${catBadge('A')} avançado. <b>Grade semanal:</b> os horários se repetem toda semana.</p></div>
+    <p class="mut" style="margin:10px 0 0">Níveis do beach tennis: ${catBadge('D')} iniciante, ${catBadge('C')}, ${catBadge('B')} e ${catBadge('A')} avançado. <b>Os horários se repetem toda semana.</b></p></div>
   <div id="pubdias" class="pgrid2"></div>
   ${faqHtml()}
   ${contatoHtml(s,w,prof)}
   <p style="margin-top:6px">Já é aluno? <a href="./" style="color:var(--sea);font-weight:700">Entrar no app</a></p>`;
   draw();
-  $('main').addEventListener('click',e=>{const b=e.target.closest('[data-fn],[data-fg],[data-clear]');if(!b)return;if(b.dataset.clear){fN='';fG=''}if(b.dataset.fn!==undefined)fN=b.dataset.fn;if(b.dataset.fg!==undefined)fG=b.dataset.fg;draw()});
+  $('main').addEventListener('click',e=>{const b=e.target.closest('[data-fn],[data-fg],[data-clear],[data-pd],[data-cm]');if(!b)return;if(b.dataset.pd){selD=b.dataset.pd;calM=mesOf(selD);draw();if(innerWidth<900)$('#pdia').scrollIntoView({behavior:'smooth',block:'start'});return}if(b.dataset.cm){calM=addM(calM,+b.dataset.cm);const p=proxCom(calM+'-01'<TODAY?TODAY:calM+'-01');if(p&&mesOf(p)===calM)selD=p;draw();return}if(b.dataset.clear){fN='';fG=''}if(b.dataset.fn!==undefined)fN=b.dataset.fn;if(b.dataset.fg!==undefined)fG=b.dataset.fg;draw()});
 }
 
 /* ---------- configurações da página pública (professor) ---------- */
