@@ -44,11 +44,14 @@ const idade=a=>{if(!a.nasc)return 99;const d=pd(a.nasc),t=pd(TODAY);let n=t.getF
 const menor=a=>idade(a)<18;
 function pendRep(sid,ate=TODAY){const usados=repostas(),out=[],a=A(sid);
   for(const k in S.att){const d=k.slice(0,10);const v=S.att[k][sid];if(!(v===2||(v===4&&ocupada(k,sid)))||S.sess[k]==='cancelada')continue;if(d<addD(ate,-30))continue;if(usados.has(k+'|'+sid))continue;out.push(k)}
-  for(const k in S.sess){if(S.sess[k]!=='cancelada'||out.includes(k)||!a)continue;const inf=(S.sessInfo||{})[k]||{};if(inf.repoe===false)continue;const d=k.slice(0,10);if(a.turmas.includes(k.slice(11))&&d>=addD(ate,-30)&&!usados.has(k+'|'+sid))out.push(k)}
+  for(const k in S.sess){if(S.sess[k]!=='cancelada'||out.includes(k)||!a)continue;const inf=(S.sessInfo||{})[k]||{};if(inf.repoe===false)continue;const d=k.slice(0,10);if(membroK(a,k)&&d>=addD(ate,-30)&&!usados.has(k+'|'+sid))out.push(k)}
   return out.sort()}
 const motivoOf=k=>((S.sessInfo||{})[k]||{}).motivo||'';
 const repMarcadas=sid=>Object.keys(S.att).filter(k=>S.att[k][sid]===3&&k.slice(0,10)>=TODAY).sort();
-const plano=a=>{const v=valorEm(a,mesOf(TODAY)),ds=a.desc?` (−${a.desc}%)`:'';return a.tipo==='mensal'?`Mensal ${brl(v)}${ds} · vence dia ${a.venc}`:a.tipo==='pacote'?`Pacote ${a.aulasPacote} aulas ${brl(v)}${ds} · ${a.creditos} créditos`:`Avulsa ${brl(v)}/aula${ds}`};
+const membroDia=(a,tid,d)=>a.turmas.includes(tid)&&(!(a.dias_fixos||[]).length||a.dias_fixos.includes(pd(d).getDay()));
+const membroK=(a,k)=>membroDia(a,k.slice(11),k.slice(0,10));
+const diasFixosTxt=a=>(a.dias_fixos||[]).length?a.dias_fixos.slice().sort((x,y)=>((x+6)%7)-((y+6)%7)).map(d=>DIAS[d].toLowerCase()).join(' e '):'';
+const plano=a=>{const v=valorEm(a,mesOf(TODAY)),ds=a.desc?` (−${a.desc}%)`:'';return a.tipo==='mensal'?`Mensal ${brl(v)}${ds}${diasFixosTxt(a)?` · ${a.dias_fixos.length}x por semana (${diasFixosTxt(a)})`:''} · vence dia ${a.venc}`:a.tipo==='pacote'?`Pacote ${a.aulasPacote} aulas ${brl(v)}${ds} · ${a.creditos} créditos`:`Avulsa ${brl(v)}/aula${ds}`};
 const telOf=a=>{const t=(a.tel||(S.profs[a.conta_id]||{}).tel||'').replace(/\D/g,'');return t.length<=11?'55'+t:t};
 const wa=(a,msg)=>`https://wa.me/${telOf(a)}?text=${encodeURIComponent(msg)}`;
 
@@ -75,7 +78,7 @@ function vHoje(){
   const ts=turmasDia(day);
   const cards=ts.map(t=>{
     const k=day+'|'+t.id,rec=S.att[k]||{},canc=S.sess[k]==='cancelada';
-    const ids=[...new Set([...S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).map(a=>a.id),...Object.keys(rec)])];
+    const ids=[...new Set([...S.alunos.filter(a=>a.ativo&&membroK(a,k)).map(a=>a.id),...Object.keys(rec)])];
     const pres=ids.filter(i=>rec[i]===1).length;
     const outros=S.alunos.filter(a=>a.ativo&&!ids.includes(a.id)).sort((a,b)=>a.nome.localeCompare(b.nome));
     const comRep=outros.map(a=>({a,r:pendRep(a.id,day)})).filter(x=>x.r.length),semRep=outros.filter(a=>!comRep.some(x=>x.a===a));
@@ -151,6 +154,8 @@ function fAluno(a){
   <label for="fnasc">Data de nascimento</label><input id="fnasc" type="date" value="${a.nasc||''}">
   <label for="fnv">Nível</label><select id="fnv">${['Iniciante','Intermediário','Avançado'].map(x=>`<option ${a.nivel===x?'selected':''}>${x}</option>`).join('')}</select>
   <label>Turmas</label><div class="chk">${S.turmas.filter(t=>t.tipo==='turma'||a.turmas.includes(t.id)).map(t=>`<label><input type="checkbox" name="tu" value="${t.id}" ${a.turmas.includes(t.id)?'checked':''}>${tName(t)} · ${esc(t.nivel)}${t.categoria?' · nível '+t.categoria:''}</label>`).join('')||'<span class="mut">Crie as turmas na aba Agenda.</span>'}</div>
+  <label>Dias fixos <span class="mut">(mensalidade)</span></label><div class="chk">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" name="dfx" value="${d}" ${(a.dias_fixos||[]).includes(d)?'checked':''}>${DIAS[d]}</label>`).join('')}</div>
+  <p class="mut" style="margin:4px 0 0">Deixe tudo desmarcado se o aluno faz todos os dias da turma. Marque só os dias que ele faz quando a mensalidade tem menos aulas que a turma. Exemplo: só segunda, numa turma de segunda e quarta.</p>
   <label for="ftp">Forma de cobrança</label><select id="ftp"><option value="mensal" ${a.tipo==='mensal'?'selected':''}>Mensalidade</option><option value="pacote" ${a.tipo==='pacote'?'selected':''}>Pacote de aulas</option><option value="avulsa" ${a.tipo==='avulsa'?'selected':''}>Aula avulsa</option></select>
   <label for="fv">Valor deste aluno (R$) <span class="mut">— por mês, por pacote ou por aula, sem desconto</span></label><input id="fv" type="number" inputmode="decimal" min="0" value="${(()=>{const ps=(a.precos||[]).filter(x=>x.desde<=mesOf(TODAY)).sort((x,y)=>x.desde.localeCompare(y.desde));return ps.length?ps[ps.length-1].valor:a.valor})()}">
   <label for="fvd">Novo valor vale a partir de</label><input id="fvd" type="month" value="${mesOf(TODAY)}">
@@ -493,7 +498,7 @@ function ocupada(k,sid){
   const r=S.att[k]||{},at=S.attAt[k]||{},t=T(k.slice(11));if(!t||r[sid]!==4)return false;
   const rel=Object.keys(r).filter(i=>r[i]===4).sort((x,y)=>(at[x]||'').localeCompare(at[y]||''));
   const t0=at[rel[0]]||'';
-  const fill=Object.keys(r).filter(i=>{const x=A(i);return(r[i]===3||r[i]===1)&&x&&!x.turmas.includes(t.id)&&(at[i]||'')>t0}).length;
+  const fill=Object.keys(r).filter(i=>{const x=A(i);return(r[i]===3||r[i]===1)&&x&&!membroK(x,k)&&(at[i]||'')>t0}).length;
   return rel.indexOf(sid)<fill;
 }
 /* aula k do aluno sid: estado final */
@@ -516,7 +521,7 @@ function estado(k,sid,orig){
 function aulasMes(a,m){
   const out=[],[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate();
   for(let i=1;i<=n;i++){const d=`${m}-${pad(i)}`;if(a.desde&&d<a.desde)continue;const wd=pd(d).getDay();
-    S.turmas.filter(t=>t.tipo!=='livre'&&t.dias.includes(wd)&&a.turmas.includes(t.id)).forEach(t=>{const k=d+'|'+t.id;out.push({k,d,t,orig:true,e:estado(k,a.id,true)})})}
+    S.turmas.filter(t=>t.tipo!=='livre'&&t.dias.includes(wd)&&membroDia(a,t.id,d)).forEach(t=>{const k=d+'|'+t.id;out.push({k,d,t,orig:true,e:estado(k,a.id,true)})})}
   for(const k in S.att){if(!k.startsWith(m))continue;const v=S.att[k][a.id],t=T(k.slice(11));if(v===undefined||!t||out.some(x=>x.k===k))continue;
     if(v===3||v===1)out.push({k,d:k.slice(0,10),t,orig:false,rep:S.rep[k+'|'+a.id]||'',e:estado(k,a.id,false)})}
   return out.sort((x,y)=>(x.d+x.t.hora).localeCompare(y.d+y.t.hora));
@@ -749,7 +754,7 @@ function painelTopo(m,at){
     if(v===2)e.st==='remarcada'?rg.prazo++:rg.cred++;else if(v===4)ocupada(z.k,a.id)?rg.ocup++:(e.st==='falta'?rg.semocup++:0);else if(v===0)rg.sem++}));
   const rgT=rg.prazo+rg.cred+rg.ocup+rg.semocup+rg.sem;
   /* ocupação das turmas */
-  const oc=S.turmas.filter(t=>t.tipo==='turma').map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length;return{t,n,v:t.vagas||0}}).sort((x,y)=>(y.n/(y.v||1))-(x.n/(x.v||1)));
+  const oc=S.turmas.filter(t=>t.tipo==='turma').map(t=>{const n=Math.max(0,...t.dias.map(dw=>S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)&&(!(a.dias_fixos||[]).length||a.dias_fixos.includes(dw))).length));return{t,n,v:t.vagas||0}}).sort((x,y)=>(y.n/(y.v||1))-(x.n/(x.v||1)));
   const livres=oc.reduce((s,o)=>s+Math.max(0,o.v-o.n),0),lot=oc.filter(o=>o.v&&o.n>=o.v).length;
   /* créditos */
   const cr=at.map(a=>({a,r:pendRep(a.id)})).filter(x=>x.r.length),crTot=cr.reduce((s,x)=>s+x.r.length,0);
@@ -1044,7 +1049,7 @@ document.addEventListener('click',async e=>{
     case'mes':mes=addM(mes,+d.n);render();break;
     case'mark':{const p=mark(d.k,d.s);render();await p}break;
     case'allpres':{const t=T(d.k.slice(11)),rec=S.att[d.k]||(S.att[d.k]={}),ops=[];if(!S.sess[d.k])ops.push(saveSess(d.k));
-      const rows=[];S.alunos.filter(x=>x.ativo&&x.turmas.includes(t.id)).forEach(x=>{if(rec[x.id]===undefined){rec[x.id]=1;rows.push({...kSplit(d.k),aluno_id:x.id,status:1});if(x.tipo==='pacote'){x.creditos--;ops.push(saveCred(x))}}});
+      const rows=[];S.alunos.filter(x=>x.ativo&&membroK(x,d.k)).forEach(x=>{if(rec[x.id]===undefined){rec[x.id]=1;rows.push({...kSplit(d.k),aluno_id:x.id,status:1});if(x.tipo==='pacote'){x.creditos--;ops.push(saveCred(x))}}});
       render();if(rows.length)ops.push(run(sb.from('presencas').upsert(rows)));await Promise.all(ops)}break;
     case'cancel':modal(fCancel(d.k));break;
     case'descancel':S.sess[d.k]='ok';render();await saveSess(d.k);toast('Aula reativada.',1);break;
@@ -1203,7 +1208,7 @@ document.addEventListener('submit',async e=>{
     let precos=(a.precos||[]).slice();
     if(!id||!precos.length)precos=[{desde:'2000-01',valor:nv}];else if(valorEm({...a,desc:0},desde)!==nv){precos=precos.filter(x=>x.desde!==desde);precos.push({desde,valor:nv})}
     const status=a.status==='pendente'?'ativo':a.status||'ativo';
-    const row={id:a.id,conta_id:v('fco')||me.id,nome:v('fn'),tel:v('ft').replace(/\D/g,'')||null,nasc:v('fnasc')||null,nivel:v('fnv'),turmas:tur,tipo:v('ftp'),valor:nv,precos,descp:Math.min(100,Math.max(0,+v('fds')||0)),venc:Math.min(28,Math.max(1,+v('fve')||10)),aulas_pacote:+v('fap')||8,creditos:+v('fcr')||0,status};
+    const row={id:a.id,conta_id:v('fco')||me.id,nome:v('fn'),tel:v('ft').replace(/\D/g,'')||null,nasc:v('fnasc')||null,nivel:v('fnv'),turmas:tur,dias_fixos:[...f.querySelectorAll('[name=dfx]:checked')].map(x=>+x.value).filter(dw=>S.turmas.some(t=>tur.includes(t.id)&&t.dias.includes(dw))),tipo:v('ftp'),valor:nv,precos,descp:Math.min(100,Math.max(0,+v('fds')||0)),venc:Math.min(28,Math.max(1,+v('fve')||10)),aulas_pacote:+v('fap')||8,creditos:+v('fcr')||0,status};
     lock(true);await run(id?sb.from('alunos').update(row).eq('id',id):sb.from('alunos').insert(row));
     close();await reload();render();toast(a.status==='pendente'?'Aluno aprovado!':'Salvo.',1);
   }else if(f.id==='feval'){
@@ -1365,13 +1370,14 @@ async function agendaPublica(){
     return `<div class="pcard"><div class="ptime"><b>${esc(fmtFaixa(h.hora,dur))}</b><span>toda ${esc(diasTxt(h.dias).replace(/ \+ /g,' e '))}</span></div>
     <div class="pinfo"><b>${lv?'Horário livre':esc(h.nome)}${catBadge(h.categoria)}</b>
     <span class="pdesc">${esc([nivelTxt(h.categoria),pubTxt(h.genero)].filter(Boolean).join(' · ')||(lv?'Aberto':''))}</span>
-    <span class="mut">${lv?'Sem turma neste horário: pode ser sua aula experimental, uma aula particular ou o começo de uma nova turma.':`${h.vagas_livres} vaga${h.vagas_livres>1?'s':''} disponíve${h.vagas_livres>1?'is':'l'}`}${h.quadra?' · '+esc(h.quadra):''}</span></div>
+    <span class="mut">${lv?'Sem turma neste horário: pode ser sua aula experimental, uma aula particular ou o começo de uma nova turma.':(()=>{const vg=vDia(h,d);return `${vg} vaga${vg>1?'s':''} disponíve${vg>1?'is':'l'}`})()}${h.quadra?' · '+esc(h.quadra):''}</span></div>
     ${w?`<a class="btn pri pbtn" target="_blank" rel="noopener" href="${zapUrl(w,msg(h,d))}">Quero este horário</a>`:''}</div>`};
   let fN='',fG='';
   const ok=h=>(!fN||h.categoria===fN)&&(!fG||(fG==='Kids'?h.genero==='Kids':(h.genero===fG||h.genero==='Misto')));
   /* calendário: os horários semanais projetados nas próximas 8 semanas */
   const FIM=addD(TODAY,55);let selD=null,calM=mesOf(TODAY);
-  const doDia=d=>{const wd=pd(d).getDay(),agora=new Date();return hs.filter(h=>(h.dias||[]).includes(wd)&&ok(h)&&(d!==TODAY||inicioDt(d,{hora:h.hora})>agora)).sort((x,y)=>x.hora.localeCompare(y.hora))};
+  const vDia=(h,d)=>h.vagas_dia&&d&&h.vagas_dia[pd(d).getDay()]!=null?+h.vagas_dia[pd(d).getDay()]:h.vagas_livres;
+  const doDia=d=>{const wd=pd(d).getDay(),agora=new Date();return hs.filter(h=>(h.dias||[]).includes(wd)&&ok(h)&&(h.tipo==='livre'||vDia(h,d)>0)&&(d!==TODAY||inicioDt(d,{hora:h.hora})>agora)).sort((x,y)=>x.hora.localeCompare(y.hora))};
   const proxCom=from=>{for(let d=from;d<=FIM;d=addD(d,1))if(doDia(d).length)return d;return null};
   const draw=()=>{
     const filtrando=fN||fG;
