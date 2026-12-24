@@ -800,13 +800,23 @@ function extrasCard(){
   ${Object.keys(by).map(d=>`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div class="row"><b>${fmtLongo(d)}</b><span class="sp"></span><button class="btn sm" data-a="avisoextra" data-d="${d}">Mensagem para o grupo</button></div>
     ${by[d].map(t=>{const ms=marcadosExtra(t),cats=ms.map(catAluno).filter(Boolean).sort();return `<div class="row" style="padding:6px 0"><span class="sp"><b>${t.hora}</b> · ${t.categoria?'Nível '+esc(t.categoria):'Nível livre'}${t.quadra?' · '+esc(t.quadra):''}<br><span class="mut">${ms.length}/${t.vagas} marcados${ms.length?': '+ms.map(a=>esc(first(a.nome))+(catAluno(a)?' ('+catAluno(a)+')':'')).join(', '):''}</span></span>${ms.length?'':`<button class="btn sm" data-a="delextra" data-id="${t.id}">Remover</button>`}</div>`}).join('')}</div>`).join('')}</div>`;
 }
+let xMes=mesOf(TODAY),xSel=[];
+function xCal(){
+  const[y,mo]=xMes.split('-').map(Number),f=new Date(y,mo-1,1).getDay(),n=new Date(y,mo,0).getDate(),ja=new Set(extrasFuturos().map(t=>t.data_unica));
+  let c='';for(let i=0;i<f;i++)c+='<span></span>';
+  for(let i=1;i<=n;i++){const d=`${xMes}-${pad(i)}`;
+    c+=d<TODAY?`<span class="cd">${i}</span>`:`<button type="button" class="cd ${xSel.includes(d)?'cf':ja.has(d)?'cc':''}${d===TODAY?' ch':''}" data-a="xdia" data-d="${d}" aria-pressed="${xSel.includes(d)}" aria-label="${fmtLongo(d)}">${i}${ja.has(d)&&!xSel.includes(d)?'<small>aberto</small>':''}</button>`}
+  return `<div class="calh"><button type="button" class="btn ic2" data-a="xcalm" data-n="-1" aria-label="Mês anterior" ${xMes<=mesOf(TODAY)?'disabled':''}>‹</button><h3>${fmtM(xMes)}</h3><button type="button" class="btn ic2" data-a="xcalm" data-n="1" aria-label="Próximo mês">›</button></div>
+  <div class="calg">${['dom','seg','ter','qua','qui','sex','sáb'].map(x=>`<span class="cw">${x}</span>`).join('')}${c}</div>
+  <p style="margin:8px 0 0"><b>${xSel.length?xSel.slice().sort().map(d=>fmtD(d)).join(' · '):'Nenhum dia escolhido'}</b></p>`;
+}
 function fExtra(){
-  const sab=(()=>{let d=TODAY;while(pd(d).getDay()!==6)d=addD(d,1);return d})();
+  xMes=mesOf(TODAY);xSel=[];
   const hs=['07:00','08:00','09:00','10:00','11:00','16:00','17:00','18:00','19:00','20:00'];
   return `<div class="row"><h2>Abrir horários extras</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
-  <p class="mut">Os horários aparecem só nessa data, para quem tem aula para repor ou quer trocar uma aula. Não entram na grade fixa nem na agenda pública.</p>
-  <form id="fextra"><label for="xd">Data</label><input id="xd" type="date" value="${sab}" min="${TODAY}" required>
-  <label>Horários</label><div class="cks">${hs.map(h=>`<label class="ckc"><input type="checkbox" name="xh" value="${h}" ${['08:00','09:00','10:00'].includes(h)?'checked':''}><span>${h.replace(':00','h')}</span></label>`).join('')}</div>
+  <p class="mut">Toque nos dias em que você vai abrir horários. Eles valem <b>só nesses dias</b>, não se repetem e somem sozinhos depois da data.</p>
+  <form id="fextra"><label>Dias</label><div class="card cal" id="xcal" style="margin:4px 0">${xCal()}</div>
+  <label>Horários</label><div class="cks">${hs.map(h=>`<label class="ckc"><input type="checkbox" name="xh" value="${h}"><span>${h.replace(':00','h')}</span></label>`).join('')}</div>
   <label for="xv">Vagas por horário</label><input id="xv" type="number" min="1" max="12" value="4" required>
   <label>Nível</label><div class="tri">${[['','Livre'],['D','D'],['C','C'],['B','B'],['A','A']].map(([v,l])=>`<label class="t-cat"><input type="radio" name="xc" value="${v}" ${v===''?'checked':''}>${l}</label>`).join('')}</div>
   <p class="mut" style="margin:4px 0 0">Livre: a turma se forma com quem marcar, e cada aluno vê o nível de quem já reservou.</p>
@@ -1070,6 +1080,8 @@ document.addEventListener('click',async e=>{
     case'turma':modal(fTurma(T(d.id)));break;
     case'newturma':modal(fTurma(null));break;
     case'newextra':modal(fExtra());break;
+    case'xdia':xSel=xSel.includes(d.d)?xSel.filter(x=>x!==d.d):[...xSel,d.d];$('#xcal').innerHTML=xCal();break;
+    case'xcalm':xMes=addM(xMes,+d.n);if(xMes<mesOf(TODAY))xMes=mesOf(TODAY);$('#xcal').innerHTML=xCal();break;
     case'delextra':{const t=T(d.id);if(t&&marcadosExtra(t).length){toast('Alguém já marcou esse horário. Para desmarcar, cancele a aula em Presença.');break}
       const r=await sb.from('turmas').delete().eq('id',d.id);if(r.error){toast('Não deu para remover agora.');break}S.turmas=S.turmas.filter(x=>x.id!==d.id);render();toast('Horário removido.',1)}break;
     case'avisoextra':{const tx=msgExtra(d.d);modal(`<div class="row"><h2>Mensagem para o grupo</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div><textarea id="leg" rows="6">${esc(tx)}</textarea><button class="btn big pri" data-a="copyleg" style="margin-top:10px">Copiar mensagem</button><a class="btn big" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tx)}">Abrir no WhatsApp</a>`)}break;
@@ -1199,13 +1211,13 @@ document.addEventListener('submit',async e=>{
     await run(sb.from('avaliacoes').insert({aluno_id:id,data:TODAY,notas,comentario:v('evc')||null}));
     (S.evals[id]=S.evals[id]||[]).push({data:TODAY,notas,com:v('evc')});modal(fAluno(A(id)));toast('Avaliação salva.',1);
   }else if(f.id==='fextra'){
-    const dt=v('xd'),hs=[...f.querySelectorAll('[name=xh]:checked')].map(x=>x.value),vg=Math.max(1,Math.min(12,+v('xv')||4)),cat=(f.querySelector('[name=xc]:checked')||{}).value||null;
-    if(!dt||dt<TODAY){toast('Escolha uma data a partir de hoje.');return}if(!hs.length){toast('Marque pelo menos um horário.');return}
-    const ja=S.turmas.filter(t=>t.tipo==='extra'&&t.data_unica===dt).map(t=>t.hora),novos=hs.filter(h=>!ja.includes(h));
-    if(!novos.length){toast('Esses horários já estão abertos nessa data.');return}
-    lock(true);const{data,error}=await sb.from('turmas').insert(novos.map(h=>({tipo:'extra',data_unica:dt,dias:[pd(dt).getDay()],hora:h,nivel:'Reposição extra',vagas:vg,quadra:v('xq')||null,categoria:cat,publico:false}))).select();lock(false);
+    const ds=xSel.filter(x=>x>=TODAY).sort(),hs=[...f.querySelectorAll('[name=xh]:checked')].map(x=>x.value),vg=Math.max(1,Math.min(12,+v('xv')||4)),cat=(f.querySelector('[name=xc]:checked')||{}).value||null;
+    if(!ds.length){toast('Toque em pelo menos um dia no calendário.');return}if(!hs.length){toast('Marque pelo menos um horário.');return}
+    const rows=[];ds.forEach(dt=>{const ja=S.turmas.filter(t=>t.tipo==='extra'&&t.data_unica===dt).map(t=>t.hora);hs.filter(h=>!ja.includes(h)).forEach(h=>rows.push({tipo:'extra',data_unica:dt,dias:[pd(dt).getDay()],hora:h,nivel:'Reposição extra',vagas:vg,quadra:v('xq')||null,categoria:cat,publico:false}))});
+    if(!rows.length){toast('Esses horários já estão abertos nesses dias.');return}
+    lock(true);const{data,error}=await sb.from('turmas').insert(rows).select();lock(false);
     if(error){toast('Não deu para abrir. Rodou o script extras.txt no Supabase?');return}
-    (data||[]).forEach(t=>S.turmas.push({...t,dias:t.dias||[],vagas:+t.vagas,tipo:'extra',publico:false}));close();render();toast(`${novos.length} horário${novos.length>1?'s':''} aberto${novos.length>1?'s':''} em ${fmtD(dt).toLowerCase()}.`,1);
+    (data||[]).forEach(t=>S.turmas.push({...t,dias:t.dias||[],vagas:+t.vagas,tipo:'extra',publico:false}));close();render();toast(`${rows.length} horário${rows.length>1?'s':''} aberto${rows.length>1?'s':''} em ${ds.map(x=>fmtD(x).toLowerCase()).join(' e ')}. Só nesse${ds.length>1?'s':''} dia${ds.length>1?'s':''}.`,1);
   }else if(f.id==='fturma'){
     const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,tipo=(f.querySelector('[name=tt]:checked')||{}).value||'turma',row={tipo,publico_alvo:v('tpa')||null,duracao:(+v('tdu')>=15&&+v('tdu')<=240)?+v('tdu'):null,publico:f.querySelector('#tpub').checked,vaga_cat:(f.querySelector('[name=vc]:checked')||{}).value||null,vaga_genero:v('vg')||null,vaga_qtd:+v('vq')||null,id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(tipo==='livre'?'Horário livre':cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
     lock(true);await run(sb.from('turmas').upsert(row));close();await reload();render();
