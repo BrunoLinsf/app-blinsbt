@@ -193,6 +193,7 @@ function vPag(){
 function vAgenda(){
   return `<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Turmas e horários</h2><span class="sp"></span><button class="btn pri" data-a="newturma">+ Nova turma</button></div>
   <div class="card" style="border:2px dashed var(--sea)"><div class="row"><div class="sp"><b>Agenda pública</b><div class="mut">Horários com vaga que você liberou aparecem para quem tiver o link, sem precisar de conta.</div></div><button class="btn sm pri" data-a="link" data-u="agenda">Copiar link</button><a class="btn sm" href="./?agenda" target="_blank" rel="noopener">Ver</a></div>${pendenciasHtml()}</div>
+  ${postCard()}
   ${extrasCard()}
   ${[1,2,3,4,5,6,0].map(d=>{const ts=S.turmas.filter(t=>t.dias.includes(d)&&t.tipo!=='extra').sort((a,b)=>a.hora.localeCompare(b.hora));if(!ts.length)return'';return `<div class="card"><h3 style="font-size:22px">${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</h3><div class="list">${ts.map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length,lv=t.tipo==='livre';return `<button class="it" data-a="turma" data-id="${t.id}" ${lv?'style="border:2px dashed var(--line);border-radius:14px;padding:12px"':''}><span class="av" style="border-radius:12px;${lv?'background:var(--bg);color:var(--sea);border:2px dashed var(--sea)':''}">${t.hora.slice(0,2)}h</span><span class="sp"><b>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</b><span class="mut">${lv?'Horário livre':esc(t.quadra||'')}${t.publico_alvo?' · '+esc(t.publico_alvo):''}${t.publico?' · na agenda pública':''}</span>${t.publico&&!lv?`<span style="display:block;margin-top:4px"><span class="chip ok">Vaga aberta${t.vaga_cat?' · nível '+t.vaga_cat:''}${t.vaga_genero?' · '+esc(t.vaga_genero):''}${t.vaga_qtd?' · '+t.vaga_qtd:''}</span></span>`:''}${lv?'':`<span class="bar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,100*n/t.vagas)}%;${n>=t.vagas?'background:var(--coral)':''}"></i></span>`}</span>${lv?'<span class="chip mid">Livre</span>':`<span class="chip ${n>=t.vagas?'bad':''}">${n}/${t.vagas}</span>`}</button>`}).join('')}</div></div>`}).join('')}`;
 }
@@ -210,6 +211,7 @@ function fTurma(t){
   <label for="tpa">Público da turma</label><select id="tpa">${[['','Escolha'],['Misto','Misto (homens e mulheres)'],['Feminino','Feminino'],['Masculino','Masculino'],['Kids','Kids'],['Adolescentes','Adolescentes']].map(([v,l])=>`<option value="${v}" ${(t.publico_alvo||'')===v?'selected':''}>${l}</option>`).join('')}</select>
   <label for="tdu">Duração da aula (minutos)</label><input id="tdu" type="number" min="15" max="240" step="5" value="${t.duracao||''}" placeholder="Ex.: 60">
   <label for="tq">Quadra</label><input id="tq" value="${esc(t.quadra)}">
+  <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:14px 0 0"><input type="checkbox" id="tdiv" ${t.divulgar?'checked':''} style="width:22px;min-height:22px;flex:none;margin-top:2px"><span><b>Abrir turma: divulgar no post de horários</b> <span class="mut">(entra na arte de Stories gerada em Agenda)</span></span></label>
   <div class="card" style="margin-top:14px;background:var(--bg)">
   <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:0"><input type="checkbox" id="tpub" ${t.publico?'checked':''} style="width:22px;min-height:22px;flex:none;margin-top:2px"><span><b id="tpubl">${t.tipo==='livre'?'Mostrar na agenda pública':'Tenho vaga disponível nesta turma'}</b> <span class="mut">(aparece na agenda pública para quem tem o link chamar você no WhatsApp)</span></span></label>
   <div id="vagabox" style="${t.publico?'':'display:none'}">
@@ -833,6 +835,134 @@ function msgExtra(d){
   return `Pessoal, abri horários extras de reposição em ${fmtLongo(d).toLowerCase()}: ${ts.map(t=>t.hora.replace(':00','h')).join(', ')}${ts.every(t=>!t.categoria)?', com nível livre':''}.\nQuem tem aula para repor marca pelo app, em Aulas > Aulas para repor. Vagas limitadas!\n${location.origin}`;
 }
 
+/* ---------- PROFESSOR: POST DE STORIES COM OS HORÁRIOS "ABRIR TURMA" ---------- */
+const POST_T=['TURMAS ABERTAS','HORÁRIOS DISPONÍVEIS','VEM JOGAR BEACH TENNIS'];
+let postOpt={titulo:0,estilo:'azul',foto:null,modelo:0},postCv=null;
+const divulgados=()=>S.turmas.filter(t=>t.divulgar&&t.tipo!=='extra').sort((x,y)=>((Math.min(...x.dias.map(d=>(d+6)%7))-Math.min(...y.dias.map(d=>(d+6)%7)))||x.hora.localeCompare(y.hora)));
+const fotoPostUrl=()=>{const s=S.cfg.site||{},p=s.foto_post||s.foto;return p?`${SB_URL}/storage/v1/object/public/site/${encodeURI(p)}`:''};
+const telFmt=t=>{t=(t||'').replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'');return t.length===11?`(${t.slice(0,2)}) ${t.slice(2,7)}-${t.slice(7)}`:t.length===10?`(${t.slice(0,2)}) ${t.slice(2,6)}-${t.slice(6)}`:t};
+function postCard(){
+  const n=divulgados().length;
+  return `<div class="card" style="border:2px solid var(--coral)"><div class="row"><div class="sp"><b>Post de horários para o Stories</b><div class="mut">${n?`${n} horário${n>1?'s':''} marcado${n>1?'s':''} como "Abrir turma".`:'Marque "Abrir turma" nos horários que quer divulgar (em cada turma ou horário livre).'}</div></div><button class="btn sm pri" data-a="post" ${n?'':'disabled'}>Gerar arte</button></div></div>`;
+}
+function fPost(){
+  return `<div class="row"><h2>Post de horários</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <div class="postwrap"><canvas id="postcv" width="1080" height="1920" aria-label="Prévia da arte do post"></canvas></div>
+  <label>Modelo</label><div class="tri pmods">${POST_M.map(([k,l],i)=>`<label class="t-cat"><input type="radio" name="pm" value="${i}" ${(postOpt.modelo||0)===i?'checked':''}>${l}</label>`).join('')}</div>
+  <label>Título</label><div class="tri">${POST_T.map((t,i)=>`<label class="t-cat"><input type="radio" name="pt" value="${i}" ${postOpt.titulo===i?'checked':''}>${t.charAt(0)+t.slice(1).toLowerCase()}</label>`).join('')}</div>
+  <label>Cores</label><div class="tri">${[['azul','Azul-marinho'],['areia','Areia']].map(([v,l])=>`<label class="t-cat"><input type="radio" name="pe" value="${v}" ${postOpt.estilo===v?'checked':''}>${l}</label>`).join('')}</div>
+  <label>Sua foto</label><div class="row"><label for="pfo" class="btn" style="margin:0;font-weight:600">${fotoPostUrl()?'Trocar foto':'Escolher foto'}</label><input id="pfo" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"><span class="mut">Foto na vertical, de você em quadra, fica melhor.</span></div>
+  <div class="row" style="margin-top:14px;gap:8px"><button class="btn big pri" data-a="postshare" style="flex:1">Compartilhar</button><button class="btn big" data-a="postdl" style="flex:1">Baixar imagem</button></div>
+  <p class="mut" id="postmsg" style="margin:6px 0 0">No celular, "Compartilhar" abre direto o Instagram, o WhatsApp e outros apps.</p>
+  <label for="postleg">Legenda sugerida</label><textarea id="postleg" rows="5">${esc(legendaPost())}</textarea><button class="btn sm" data-a="copyposleg" style="margin-top:6px">Copiar legenda</button>`;
+}
+function legendaPost(){
+  const s=siteCfg(S.cfg.site),ts=divulgados();
+  return `${POST_T[postOpt.titulo].charAt(0)+POST_T[postOpt.titulo].slice(1).toLowerCase()} de beach tennis no ${s.local}! 🎾\n\n${ts.map(t=>`• ${diasTxt(t.dias).replace(/ \+ /g,' e ')} · ${t.hora}${t.categoria?' · '+nivelTxt(t.categoria):''}${t.publico_alvo?' · '+pubTxt(t.publico_alvo):''}`).join('\n')}\n\nChama no WhatsApp para marcar sua aula experimental. Agenda completa no link da bio.`;
+}
+const POST_M=[['classico','Clássico'],['atleta','Atleta'],['grade','Grade semanal'],['ingresso','Ingresso'],['poster','Pôster']];
+const CATC={D:'#3f9d5c',C:'#0f8a9b',B:'#e07a12',A:'#16365f'};
+function grayCv(img){const c=document.createElement('canvas'),s=Math.min(1,1400/Math.max(img.width,img.height));c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+  try{const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){let v=.3*a[i]+.59*a[i+1]+.11*a[i+2];v=Math.min(255,Math.max(0,(v-128)*1.18+128));a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0)}catch(e){}return c}
+function postItens(){return divulgados().map(t=>({hora:t.hora,dias:diasTxt(t.dias).toUpperCase(),dl:t.dias,nome:t.tipo==='livre'?'Nova turma':t.nivel,det:[t.categoria?nivelTxt(t.categoria):'Nível a combinar',t.publico_alvo?pubTxt(t.publico_alvo):''].filter(Boolean).join(' · '),cat:t.categoria}))}
+function txt(x,t,X,Y,size,w,col,align='left',fam='"Barlow Condensed"',maxW){if(maxW)size=fit(x,t,maxW,size,w,fam);x.font=`${w} ${size}px ${fam},sans-serif`;x.fillStyle=col;x.textAlign=align;x.fillText(t,X,Y);return size}
+function catBadgeCv(x,c,X,Y,s){if(!c)return;x.fillStyle=CATC[c];rr(x,X,Y,s,s*1.1,s*.25);x.fill();txt(x,c,X+s/2,Y+s*.82,s*.78,800,'#fff','center')}
+function ctaPost(x,C,W,H,X=64,w){w=w||W-128;const tel=telFmt(S.cfg.whatsapp||(me&&me.tel)||'');
+  if(w<760){x.fillStyle='#1fa855';rr(x,X,H-400,w,160,40);x.fill();txt(x,'CHAMA NO WHATSAPP',X+w/2,H-335,52,800,'#fff','center','"Barlow Condensed"',w-60);if(tel)txt(x,tel,X+w/2,H-268,52,800,'#fff','center','"Barlow Condensed"',w-60);txt(x,'Aula experimental · link da bio',X+w/2,H-195,30,600,C.sub,'center','Barlow',w);return}
+  x.fillStyle='#1fa855';rr(x,X,H-360,w,116,58);x.fill();
+  txt(x,tel?`CHAMA NO WHATSAPP ${tel}`:'CHAMA NO WHATSAPP',X+w/2,H-283,54,800,'#fff','center','"Barlow Condensed"',w-70);
+  txt(x,'Aula experimental · agenda completa no link da bio',X+w/2,H-195,32,600,C.sub,'center','Barlow',w)}
+function igPost(x,s,X,Y,col,align='right'){const ig=String(s.instagram||'').replace(/^@/,'');if(ig&&!isTodo(s.instagram))txt(x,'@'+ig,X,Y,38,600,col,align,'Barlow')}
+async function drawPost(){
+  const cv=$('#postcv');if(!cv)return;const x=cv.getContext('2d'),W=1080,H=1920,s=siteCfg(S.cfg.site),az=postOpt.estilo==='azul';
+  await fontsReady();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.shadowBlur=0;
+  const C={bg1:az?'#16365f':'#f6ecd8',bg2:az?'#0c2340':'#efe0c2',tx:az?'#ffffff':'#16365f',sub:az?'#ffffffcc':'#16365fcc',acc:'#e07a12',tq:'#0f8a9b',ctx:'#16365f'};
+  let img=null;const u=postOpt.foto||fotoPostUrl();if(u){try{img=await loadImg(u)}catch(e){}}
+  const it=postItens(),tt=POST_T[postOpt.titulo],sub=`Beach tennis com o professor ${S.cfg.prof||''} · ${s.local}`;
+  let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,C.bg1);g.addColorStop(1,C.bg2);x.fillStyle=g;x.fillRect(0,0,W,H);
+  const M=POST_M[postOpt.modelo||0][0];
+  if(M==='classico'){
+    const fotoH=img?820:0;
+    if(img){cover(x,img,0,0,W,fotoH);const f=x.createLinearGradient(0,fotoH-420,0,fotoH);f.addColorStop(0,C.bg1+'00');f.addColorStop(1,C.bg1);x.fillStyle=f;x.fillRect(0,fotoH-420,W,420);const t=x.createLinearGradient(0,0,0,300);t.addColorStop(0,'#0008');t.addColorStop(1,'#0000');x.fillStyle=t;x.fillRect(0,0,W,300)}
+    await drawLogo(x,64,150,img?78:100,'left',false);igPost(x,s,W-64,205,img?'#fff':C.tx);
+    let y=img?fotoH-20:560;txt(x,tt,64,y,150,800,C.acc,'left','"Barlow Condensed"',W-128);y+=70;txt(x,sub,64,y,44,600,C.tx,'left','Barlow',W-128);
+    const n=Math.min(it.length,6),gap=22,bot=H-400,ch=Math.min(170,(bot-y-50-gap*(n-1))/Math.max(n,1)),top=y+50+Math.max(0,(bot-y-50-(n*ch+gap*(n-1)))*.35);
+    it.slice(0,6).forEach((t,i)=>{const cy=top+i*(ch+gap);x.save();x.shadowColor='#0003';x.shadowBlur=24;x.fillStyle='#fff';rr(x,64,cy,W-128,ch,28);x.fill();x.restore();
+      x.fillStyle=C.tq;rr(x,64,cy,290,ch,28);x.fill();x.fillRect(314,cy,40,ch);
+      txt(x,t.hora,209,cy+ch*.5,Math.min(64,ch*.42),800,'#fff','center');txt(x,t.dias,209,cy+ch*.5+Math.min(36,ch*.24)+6,Math.min(36,ch*.24),700,'#fff','center','"Barlow Condensed"',250);
+      txt(x,t.nome,384,cy+ch*.44,Math.min(50,ch*.32),800,C.ctx,'left','"Barlow Condensed"',W-128-330);txt(x,t.det,384,cy+ch*.44+Math.min(34,ch*.22)+10,Math.min(34,ch*.22),600,'#4b5563','left','Barlow',W-128-330);
+      catBadgeCv(x,t.cat,W-64-86,cy+ch/2-34,62)});
+    if(it.length>6)txt(x,`e mais ${it.length-6} horários na agenda`,W/2,bot+30,34,600,C.sub,'center','Barlow');
+    ctaPost(x,C,W,H);
+  }
+  else if(M==='atleta'){
+    const LW=470;
+    if(img){x.save();x.beginPath();x.rect(0,0,LW,H);x.clip();cover(x,grayCv(img),0,0,LW,H);x.restore()}
+    else{x.fillStyle=C.tq;x.fillRect(0,0,LW,H);x.globalAlpha=.12;await drawLogo(x,LW/2,700,180,'center',false);x.globalAlpha=1}
+    const sh=x.createLinearGradient(LW-80,0,LW,0);sh.addColorStop(0,'#0000');sh.addColorStop(1,'#0006');x.fillStyle=sh;x.fillRect(LW-80,0,80,H);
+    x.fillStyle=C.bg1;x.fillRect(LW,0,W-LW,H);
+    await drawLogo(x,LW+50,150,70,'left',false);
+    x.fillStyle=C.acc;x.fillRect(LW-40,300,W-LW+40,190);
+    const words=tt.split(' '),l1=words.slice(0,Math.ceil(words.length/2)).join(' '),l2=words.slice(Math.ceil(words.length/2)).join(' ');
+    txt(x,l1,LW+30,385,96,800,'#fff','left','"Barlow Condensed"',W-LW-70);txt(x,l2,LW+30,470,96,800,'#fff','left','"Barlow Condensed"',W-LW-70);
+    txt(x,`Prof. ${S.cfg.prof||''} · ${s.local}`,LW+50,550,32,600,C.sub,'left','Barlow',W-LW-90);
+    const n=Math.min(it.length,7),top=610,bot=H-420,rh=Math.min(150,(bot-top)/Math.max(n,1));
+    it.slice(0,7).forEach((t,i)=>{const y=top+i*rh;x.fillStyle=C.tx+'33';x.fillRect(LW+50,y,W-LW-100,2);
+      txt(x,t.hora,LW+50,y+rh*.55,Math.min(70,rh*.46),800,C.tx);txt(x,t.dias,LW+50,y+rh*.55+Math.min(34,rh*.23)+4,Math.min(32,rh*.21),700,C.acc,'left','"Barlow Condensed"',180);
+      txt(x,t.nome,LW+250,y+rh*.45,Math.min(40,rh*.27),800,C.tx,'left','"Barlow Condensed"',W-LW-320);txt(x,t.det,LW+250,y+rh*.45+Math.min(30,rh*.2)+8,Math.min(26,rh*.18),600,C.sub,'left','Barlow',W-LW-320)});
+    if(it.length>7)txt(x,`+ ${it.length-7} horários na agenda`,LW+50,bot+10,30,600,C.sub,'left','Barlow');
+    igPost(x,s,LW/2,H-120,'#fff','center');
+    ctaPost(x,C,W,H,LW+40,W-LW-80);
+  }
+  else if(M==='grade'){
+    await drawLogo(x,W/2,150,84,'center',false);
+    if(img){x.save();x.beginPath();x.arc(W-170,250,110,0,7);x.clip();cover(x,img,W-280,140,220,220);x.restore();x.strokeStyle=C.acc;x.lineWidth=10;x.beginPath();x.arc(W-170,250,115,0,7);x.stroke()}
+    txt(x,tt,W/2,500,130,800,C.tx,'center','"Barlow Condensed"',W-128);txt(x,sub,W/2,565,36,600,C.sub,'center','Barlow',W-128);
+    const ord=[1,2,3,4,5,6,0].filter(d=>it.some(t=>t.dl.includes(d))),cols=Math.max(ord.length,1),gx=64,gw=(W-128)/cols,top=630;
+    ord.forEach((d,ci)=>{const X=gx+ci*gw;x.fillStyle=C.tq;rr(x,X+6,top,gw-12,70,18);x.fill();txt(x,DIAS[d].toUpperCase(),X+gw/2,top+50,40,800,'#fff','center','"Barlow Condensed"',gw-30);
+      const L=it.filter(t=>t.dl.includes(d)).sort((a,b)=>a.hora.localeCompare(b.hora)),rmax=Math.max(2,...ord.map(dd=>it.filter(t=>t.dl.includes(dd)).length)),chh=Math.min(240,(H-470-(top+90))/rmax-16);
+      const off=Math.max(0,(H-470-(top+90))-rmax*(chh+16))*.3;L.forEach((t,k)=>{const Y=top+90+off+k*(chh+16),col=t.cat?CATC[t.cat]:'#7b8794';x.fillStyle=az?'#ffffff':'#ffffff';rr(x,X+6,Y,gw-12,chh,20);x.fill();x.fillStyle=col;rr(x,X+6,Y,gw-12,14,7);x.fill();x.fillRect(X+6,Y+7,gw-12,7);
+        txt(x,t.hora,X+gw/2,Y+chh*.48+10,Math.min(70,chh*.34,gw*.32),800,C.ctx,'center');txt(x,t.cat?'NÍVEL '+t.cat:'NOVA TURMA',X+gw/2,Y+chh*.48+Math.min(58,chh*.26)+8,Math.min(32,gw*.17),700,col,'center','"Barlow Condensed"',gw-30);if(chh>190)txt(x,t.det.split(' · ').slice(1).join(' · ')||'',X+gw/2,Y+chh*.48+Math.min(58,chh*.26)+50,Math.min(24,gw*.12),600,'#6b7280','center','Barlow',gw-30)})});
+    const ly=H-430;let lx=W/2-330;[['D','iniciante'],['C',''],['B',''],['A','avançado']].forEach(([c,l])=>{catBadgeCv(x,c,lx,ly-34,40);txt(x,l,lx+52,ly,28,600,C.sub,'left','Barlow');lx+=l?200:110});
+    ctaPost(x,C,W,H);
+  }
+  else if(M==='ingresso'){
+    x.save();x.globalAlpha=.08;x.fillStyle=C.tq;for(let k=-H;k<W+H;k+=120){x.beginPath();x.moveTo(k,0);x.lineTo(k+60,0);x.lineTo(k+60-H*.6,H);x.lineTo(k-H*.6,H);x.closePath();x.fill()}x.restore();
+    if(img){x.save();x.beginPath();x.moveTo(0,0);x.lineTo(W,0);x.lineTo(W,560);x.lineTo(0,700);x.closePath();x.clip();cover(x,img,0,0,W,700);const o=x.createLinearGradient(0,0,0,700);o.addColorStop(0,'#0007');o.addColorStop(.5,'#0000');o.addColorStop(1,'#0006');x.fillStyle=o;x.fillRect(0,0,W,700);x.restore();
+      x.fillStyle=C.acc;x.beginPath();x.moveTo(0,700);x.lineTo(W,560);x.lineTo(W,580);x.lineTo(0,720);x.fill()}
+    await drawLogo(x,64,150,80,'left',false);igPost(x,s,W-64,205,img?'#fff':C.tx);
+    let y=img?820:560;const tz=fit(x,tt,W-200,110);x.save();x.translate(64,y);x.rotate(-.035);x.fillStyle=C.acc;x.font=`800 ${tz}px "Barlow Condensed",sans-serif`;const tw=x.measureText(tt).width;rr(x,-10,-tz*.92,tw+40,tz*1.12,14);x.fill();txt(x,tt,10,0,tz,800,'#fff');x.restore();
+    y+=70;txt(x,sub,64,y,36,600,C.tx,'left','Barlow',W-128);
+    const n=Math.min(it.length,6),top=y+40,bot=H-410,gap=20,th=Math.min(165,(bot-top-gap*(n-1))/Math.max(n,1));
+    it.slice(0,6).forEach((t,i)=>{const Y=top+i*(th+gap),SX=64+300;x.save();x.shadowColor='#0004';x.shadowBlur=20;x.fillStyle='#fff';rr(x,64,Y,W-128,th,18);x.fill();x.restore();
+      x.fillStyle=C.acc;rr(x,64,Y,300,th,18);x.fill();x.fillRect(SX-20,Y,20,th);
+      x.fillStyle=az?C.bg1:C.bg2;[Y,Y+th].forEach(cy=>{x.beginPath();x.arc(SX,cy,20,0,7);x.fill()});
+      x.strokeStyle='#cfcac0';x.lineWidth=3;x.setLineDash([10,10]);x.beginPath();x.moveTo(SX,Y+26);x.lineTo(SX,Y+th-26);x.stroke();x.setLineDash([]);
+      txt(x,t.dias,214,Y+th*.36,Math.min(34,th*.22),700,'#fff','center','"Barlow Condensed"',250);txt(x,t.hora,214,Y+th*.36+Math.min(66,th*.42)+4,Math.min(66,th*.42),800,'#fff','center');
+      txt(x,'AULA DE BEACH TENNIS',SX+40,Y+th*.3,Math.min(22,th*.14),700,'#9aa3ab','left','"Barlow Condensed"');
+      txt(x,t.nome,SX+40,Y+th*.3+Math.min(48,th*.3)+4,Math.min(48,th*.3),800,C.ctx,'left','"Barlow Condensed"',W-128-300-140);txt(x,t.det,SX+40,Y+th*.3+Math.min(48,th*.3)+Math.min(30,th*.19)+14,Math.min(28,th*.18),600,'#4b5563','left','Barlow',W-128-300-140);
+      catBadgeCv(x,t.cat,W-64-80,Y+th/2-30,56)});
+    if(it.length>6)txt(x,`e mais ${it.length-6} horários na agenda`,W/2,bot+30,32,600,C.sub,'center','Barlow');
+    ctaPost(x,C,W,H);
+  }
+  else{ /* pôster */
+    if(img){cover(x,img,0,0,W,H);const o=x.createLinearGradient(0,0,0,H);o.addColorStop(0,'#000a');o.addColorStop(.35,'#0004');o.addColorStop(.6,'#000a');o.addColorStop(1,'#000e');x.fillStyle=o;x.fillRect(0,0,W,H)}
+    else{x.fillStyle=C.tq;x.globalAlpha=.25;x.beginPath();x.arc(W*.8,560,420,0,7);x.fill();x.globalAlpha=1}
+    const tc=img?'#fff':C.tx;
+    await drawLogo(x,64,150,80,'left',false);igPost(x,s,W-64,205,tc);
+    x.save();x.font='800 300px "Barlow Condensed",sans-serif';x.textAlign='left';x.lineWidth=5;x.strokeStyle=tc;x.globalAlpha=.9;x.strokeText('BEACH',50,600);x.strokeText('TENNIS',50,870);x.restore();
+    x.fillStyle=C.acc;const tz=fit(x,tt,W-180,64);x.font=`800 ${tz}px "Barlow Condensed",sans-serif`;const tw=x.measureText(tt).width;rr(x,64,930,tw+48,tz+30,(tz+30)/2);x.fill();txt(x,tt,88,930+tz+2,tz,800,'#fff');
+    txt(x,sub,64,930+tz+90,34,600,img?'#ffffffdd':C.sub,'left','Barlow',W-128);
+    const n=Math.min(it.length,6),top=930+tz+140,bot=H-420,rh=Math.min(120,(bot-top)/Math.max(n,1));
+    it.slice(0,6).forEach((t,i)=>{const y=top+i*rh;x.fillStyle=tc;x.globalAlpha=.35;x.fillRect(64,y,W-128,2);x.globalAlpha=1;
+      txt(x,t.hora,64,y+rh*.66,Math.min(62,rh*.52),800,tc);txt(x,t.dias,250,y+rh*.66,Math.min(40,rh*.34),800,C.acc,'left','"Barlow Condensed"',190);
+      txt(x,t.det,W-64,y+rh*.66,Math.min(30,rh*.26),600,img?'#ffffffdd':C.sub,'right','Barlow',W-128-470)});
+    if(it.length>6)txt(x,`e mais ${it.length-6} horários na agenda`,64,bot+20,30,600,img?'#ffffffcc':C.sub,'left','Barlow');
+    ctaPost(x,{...C,sub:img?'#ffffffcc':C.sub},W,H);
+  }
+  postCv=cv;
+}
+
 
 /* =================== SUPABASE =================== */
 const SB_URL='https://slcixghradbtrwxhkytu.supabase.co';
@@ -1085,6 +1215,13 @@ document.addEventListener('click',async e=>{
     case'turma':modal(fTurma(T(d.id)));break;
     case'newturma':modal(fTurma(null));break;
     case'newextra':modal(fExtra());break;
+    case'post':postOpt.foto=null;modal(fPost());drawPost();break;
+    case'copyposleg':navigator.clipboard?.writeText($('#postleg').value).then(()=>{b.textContent='Copiada!'},()=>{b.textContent='Selecione e copie o texto'});break;
+    case'postdl':case'postshare':{if(!postCv){$('#postmsg').textContent='Aguarde a arte terminar de carregar.';break}
+      const blob=await new Promise(r=>postCv.toBlob(r,'image/jpeg',.92)),file=new File([blob],`horarios-${TODAY}.jpg`,{type:'image/jpeg'});
+      if(d.a==='postshare'&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:$('#postleg').value})}catch(x){}break}
+      const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=file.name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+      if(d.a==='postshare')$('#postmsg').textContent='Seu navegador não compartilha imagem direto. A arte foi baixada: poste pelo Instagram.'}break;
     case'xdia':xSel=xSel.includes(d.d)?xSel.filter(x=>x!==d.d):[...xSel,d.d];$('#xcal').innerHTML=xCal();break;
     case'xcalm':xMes=addM(xMes,+d.n);if(xMes<mesOf(TODAY))xMes=mesOf(TODAY);$('#xcal').innerHTML=xCal();break;
     case'delextra':{const t=T(d.id);if(t&&marcadosExtra(t).length){toast('Alguém já marcou esse horário. Para desmarcar, cancele a aula em Presença.');break}
@@ -1161,10 +1298,14 @@ document.addEventListener('change',async e=>{
     render();ops.push(savePres(k,a.id));await Promise.all(ops).catch(()=>{});return}
   if((t.name==='ppd'||t.name==='ppp')&&ses){const a=A(ses.id);a.pref_dias=[...document.querySelectorAll('[name=ppd]:checked')].map(x=>+x.value);a.pref_periodos=[...document.querySelectorAll('[name=ppp]:checked')].map(x=>x.value);
     const r=await sb.from('alunos').update({pref_dias:a.pref_dias,pref_periodos:a.pref_periodos}).eq('id',a.id);toast(r.error?'Não deu para salvar agora. Tente de novo.':'Preferências salvas.',!r.error);return}
+  if(t.name==='pm'){postOpt.modelo=+t.value;drawPost();return}
+  if(t.name==='pt'||t.name==='pe'){postOpt.titulo=+(document.querySelector('[name=pt]:checked')||{value:0}).value;postOpt.estilo=(document.querySelector('[name=pe]:checked')||{value:'azul'}).value;$('#postleg').value=legendaPost();drawPost();return}
   if(t.type!=='file'||!t.files[0])return;
   try{
   if(t.id==='qf'){pendFoto=await readImg(t.files[0],1400,'image/jpeg');const p=$('#qfp');p.src=pendFoto;p.style.display='block'}
   if(t.id==='pc'){pendComp=await readImg(t.files[0],1600,'image/jpeg');const p=$('#pcp');p.src=pendComp;p.style.display='block'}
+  if(t.id==='pfo'&&t.files[0]){const data=await readImg(t.files[0],1600,'image/jpeg');postOpt.foto=data;drawPost();
+    const path=`post-${Date.now()}.jpg`;try{await upload('site',path,data);const site={...(S.cfg.site||{}),foto_post:path};const r=await sb.from('config').update({site}).eq('id',1);if(!r.error){S.cfg.site=site;toast('Foto salva para os próximos posts.',1)}}catch(e){toast('A foto entrou na arte, mas não foi salva para a próxima vez.')}return}
   if(t.id==='s_foto'){pendCapa=await readImg(t.files[0],1600,'image/jpeg');const p=$('#s_fotop');p.src=pendCapa;p.style.display='block'}
   if(t.id==='cfo'){pendPerfil=await readImg(t.files[0],700,'image/jpeg');const p=$('#cfp');p.removeAttribute('data-sp');p.src=pendPerfil;p.style.display='block';const i=$('#cfi');if(i)i.style.display='none'}
   if(t.dataset.pid){const p=S.pays.find(x=>x.id===t.dataset.pid),img=await readImg(t.files[0],1600,'image/jpeg');t.disabled=true;
@@ -1224,7 +1365,7 @@ document.addEventListener('submit',async e=>{
     if(error){toast('Não deu para abrir. Rodou o script extras.txt no Supabase?');return}
     (data||[]).forEach(t=>S.turmas.push({...t,dias:t.dias||[],vagas:+t.vagas,tipo:'extra',publico:false}));close();render();toast(`${rows.length} horário${rows.length>1?'s':''} aberto${rows.length>1?'s':''} em ${ds.map(x=>fmtD(x).toLowerCase()).join(' e ')}. Só nesse${ds.length>1?'s':''} dia${ds.length>1?'s':''}.`,1);
   }else if(f.id==='fturma'){
-    const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,tipo=(f.querySelector('[name=tt]:checked')||{}).value||'turma',row={tipo,publico_alvo:v('tpa')||null,duracao:(+v('tdu')>=15&&+v('tdu')<=240)?+v('tdu'):null,publico:f.querySelector('#tpub').checked,vaga_cat:(f.querySelector('[name=vc]:checked')||{}).value||null,vaga_genero:v('vg')||null,vaga_qtd:+v('vq')||null,id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(tipo==='livre'?'Horário livre':cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
+    const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,tipo=(f.querySelector('[name=tt]:checked')||{}).value||'turma',row={tipo,divulgar:!!(f.querySelector('#tdiv')||{}).checked,publico_alvo:v('tpa')||null,duracao:(+v('tdu')>=15&&+v('tdu')<=240)?+v('tdu'):null,publico:f.querySelector('#tpub').checked,vaga_cat:(f.querySelector('[name=vc]:checked')||{}).value||null,vaga_genero:v('vg')||null,vaga_qtd:+v('vq')||null,id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(tipo==='livre'?'Horário livre':cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
     lock(true);await run(sb.from('turmas').upsert(row));close();await reload();render();
   }else if(f.id==='fconq'){
     const id=f.dataset.id,old=id?S.conq.find(q=>q.id===id):null;
