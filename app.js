@@ -28,7 +28,7 @@ const CATS=[['D','D · iniciante'],['C','C'],['B','B'],['A','A · avançado']];
 const catBadge=c=>c?`<span class="cat cat-${c}" title="Nível ${c}">${c}</span>`:'';
 const RANKC={A:4,B:3,C:2,D:1};
 const catAluno=a=>{let best='';(a.turmas||[]).forEach(id=>{const t=T(id);if(t&&t.categoria&&(RANKC[t.categoria]||0)>(RANKC[best]||0))best=t.categoria});return best};
-const turmasDia=d=>{const wd=pd(d).getDay();return S.turmas.filter(t=>t.dias.includes(wd)&&t.tipo!=='livre').sort((a,b)=>a.hora.localeCompare(b.hora))};
+const turmasDia=d=>{const wd=pd(d).getDay();return S.turmas.filter(t=>t.tipo==='extra'?t.data_unica===d:t.dias.includes(wd)&&t.tipo!=='livre').sort((a,b)=>a.hora.localeCompare(b.hora))};
 function repostas(){const s=new Set();for(const uk in S.rep){s.add(S.rep[uk]+'|'+uk.split('|')[2])}return s}
 function stats(sid,pref=''){let p=0,f=0,last=null;const rp=repostas();for(const k in S.att){if(pref&&!k.startsWith(pref))continue;if(S.sess[k]!=='ok')continue;const v=S.att[k][sid];if(v===1){p++;const d=k.slice(0,10);if(!last||d>last)last=d}else if((v===0||v===2||v===4)&&!rp.has(k+'|'+sid))f++}return{p,f,last,freq:p+f?Math.round(100*p/(p+f)):0}}
 function cobr(a,m){
@@ -150,7 +150,7 @@ function fAluno(a){
   <label for="ft">WhatsApp do aluno (DDD + número)</label><input id="ft" inputmode="tel" value="${esc(a.tel||'')}" placeholder="Se for criança, fica o do responsável">
   <label for="fnasc">Data de nascimento</label><input id="fnasc" type="date" value="${a.nasc||''}">
   <label for="fnv">Nível</label><select id="fnv">${['Iniciante','Intermediário','Avançado'].map(x=>`<option ${a.nivel===x?'selected':''}>${x}</option>`).join('')}</select>
-  <label>Turmas</label><div class="chk">${S.turmas.filter(t=>t.tipo!=='livre'||a.turmas.includes(t.id)).map(t=>`<label><input type="checkbox" name="tu" value="${t.id}" ${a.turmas.includes(t.id)?'checked':''}>${tName(t)} · ${esc(t.nivel)}${t.categoria?' · nível '+t.categoria:''}</label>`).join('')||'<span class="mut">Crie as turmas na aba Agenda.</span>'}</div>
+  <label>Turmas</label><div class="chk">${S.turmas.filter(t=>t.tipo==='turma'||a.turmas.includes(t.id)).map(t=>`<label><input type="checkbox" name="tu" value="${t.id}" ${a.turmas.includes(t.id)?'checked':''}>${tName(t)} · ${esc(t.nivel)}${t.categoria?' · nível '+t.categoria:''}</label>`).join('')||'<span class="mut">Crie as turmas na aba Agenda.</span>'}</div>
   <label for="ftp">Forma de cobrança</label><select id="ftp"><option value="mensal" ${a.tipo==='mensal'?'selected':''}>Mensalidade</option><option value="pacote" ${a.tipo==='pacote'?'selected':''}>Pacote de aulas</option><option value="avulsa" ${a.tipo==='avulsa'?'selected':''}>Aula avulsa</option></select>
   <label for="fv">Valor deste aluno (R$) <span class="mut">— por mês, por pacote ou por aula, sem desconto</span></label><input id="fv" type="number" inputmode="decimal" min="0" value="${(()=>{const ps=(a.precos||[]).filter(x=>x.desde<=mesOf(TODAY)).sort((x,y)=>x.desde.localeCompare(y.desde));return ps.length?ps[ps.length-1].valor:a.valor})()}">
   <label for="fvd">Novo valor vale a partir de</label><input id="fvd" type="month" value="${mesOf(TODAY)}">
@@ -188,7 +188,8 @@ function vPag(){
 function vAgenda(){
   return `<div class="row" style="margin-bottom:12px"><h2 style="font-size:28px">Turmas e horários</h2><span class="sp"></span><button class="btn pri" data-a="newturma">+ Nova turma</button></div>
   <div class="card" style="border:2px dashed var(--sea)"><div class="row"><div class="sp"><b>Agenda pública</b><div class="mut">Horários com vaga que você liberou aparecem para quem tiver o link, sem precisar de conta.</div></div><button class="btn sm pri" data-a="link" data-u="agenda">Copiar link</button><a class="btn sm" href="./?agenda" target="_blank" rel="noopener">Ver</a></div>${pendenciasHtml()}</div>
-  ${[1,2,3,4,5,6,0].map(d=>{const ts=S.turmas.filter(t=>t.dias.includes(d)).sort((a,b)=>a.hora.localeCompare(b.hora));if(!ts.length)return'';return `<div class="card"><h3 style="font-size:22px">${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</h3><div class="list">${ts.map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length,lv=t.tipo==='livre';return `<button class="it" data-a="turma" data-id="${t.id}" ${lv?'style="border:2px dashed var(--line);border-radius:14px;padding:12px"':''}><span class="av" style="border-radius:12px;${lv?'background:var(--bg);color:var(--sea);border:2px dashed var(--sea)':''}">${t.hora.slice(0,2)}h</span><span class="sp"><b>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</b><span class="mut">${lv?'Horário livre':esc(t.quadra||'')}${t.publico_alvo?' · '+esc(t.publico_alvo):''}${t.publico?' · na agenda pública':''}</span>${t.publico&&!lv?`<span style="display:block;margin-top:4px"><span class="chip ok">Vaga aberta${t.vaga_cat?' · nível '+t.vaga_cat:''}${t.vaga_genero?' · '+esc(t.vaga_genero):''}${t.vaga_qtd?' · '+t.vaga_qtd:''}</span></span>`:''}${lv?'':`<span class="bar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,100*n/t.vagas)}%;${n>=t.vagas?'background:var(--coral)':''}"></i></span>`}</span>${lv?'<span class="chip mid">Livre</span>':`<span class="chip ${n>=t.vagas?'bad':''}">${n}/${t.vagas}</span>`}</button>`}).join('')}</div></div>`}).join('')}`;
+  ${extrasCard()}
+  ${[1,2,3,4,5,6,0].map(d=>{const ts=S.turmas.filter(t=>t.dias.includes(d)&&t.tipo!=='extra').sort((a,b)=>a.hora.localeCompare(b.hora));if(!ts.length)return'';return `<div class="card"><h3 style="font-size:22px">${['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</h3><div class="list">${ts.map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length,lv=t.tipo==='livre';return `<button class="it" data-a="turma" data-id="${t.id}" ${lv?'style="border:2px dashed var(--line);border-radius:14px;padding:12px"':''}><span class="av" style="border-radius:12px;${lv?'background:var(--bg);color:var(--sea);border:2px dashed var(--sea)':''}">${t.hora.slice(0,2)}h</span><span class="sp"><b>${t.hora} · ${esc(t.nivel)}${catBadge(t.categoria)}</b><span class="mut">${lv?'Horário livre':esc(t.quadra||'')}${t.publico_alvo?' · '+esc(t.publico_alvo):''}${t.publico?' · na agenda pública':''}</span>${t.publico&&!lv?`<span style="display:block;margin-top:4px"><span class="chip ok">Vaga aberta${t.vaga_cat?' · nível '+t.vaga_cat:''}${t.vaga_genero?' · '+esc(t.vaga_genero):''}${t.vaga_qtd?' · '+t.vaga_qtd:''}</span></span>`:''}${lv?'':`<span class="bar" style="display:block;margin-top:6px"><i style="width:${Math.min(100,100*n/t.vagas)}%;${n>=t.vagas?'background:var(--coral)':''}"></i></span>`}</span>${lv?'<span class="chip mid">Livre</span>':`<span class="chip ${n>=t.vagas?'bad':''}">${n}/${t.vagas}</span>`}</button>`}).join('')}</div></div>`}).join('')}`;
 }
 function fTurma(t){
   const n=!t;t=t||{id:'',dias:[],hora:'18:00',nivel:'',quadra:'Quadra 1',vagas:6,categoria:'',tipo:'turma',publico:false};
@@ -229,7 +230,7 @@ function vPainel(){
   const sum=st.filter(x=>!x.s.last||x.s.last<lim);
   const pac=at.filter(a=>a.tipo==='pacote'&&a.creditos<=2);
   const tipos=[['mensal','Mensalidade'],['pacote','Pacote'],['avulsa','Avulsa']].map(([k,l])=>[l,at.filter(a=>a.tipo===k).length]);
-  const tf=S.turmas.filter(t=>t.tipo!=='livre').map(t=>{let p=0,f=0;for(const k in S.att){if(!k.endsWith('|'+t.id)||!k.startsWith(m)||S.sess[k]!=='ok')continue;for(const v of Object.values(S.att[k]))v===1?p++:f++}return[tName(t)+' · '+t.nivel,p+f?Math.round(100*p/(p+f)):0]});
+  const tf=S.turmas.filter(t=>t.tipo==='turma').map(t=>{let p=0,f=0;for(const k in S.att){if(!k.endsWith('|'+t.id)||!k.startsWith(m)||S.sess[k]!=='ok')continue;for(const v of Object.values(S.att[k]))v===1?p++:f++}return[tName(t)+' · '+t.nivel,p+f?Math.round(100*p/(p+f)):0]});
   const bars=(arr,max,suf='')=>arr.map(([l,v])=>`<div style="margin:8px 0"><div class="row"><span>${esc(l)}</span><span class="sp"></span><b>${v}${suf}</b></div><div class="bar"><i style="width:${max?100*v/max:0}%"></i></div></div>`).join('');
   return `${painelTopo(m,at)}
   ${(()=>{const cnt={A:0,B:0,C:0,D:0,'':0};at.forEach(a=>cnt[catAluno(a)]++);const tot=at.length;if(!tot||!S.turmas.some(t=>t.categoria))return '';
@@ -600,14 +601,15 @@ async function opcoesReag(a,k,modo){
   const cat=catAluno(a),pdias=a.pref_dias||[],pper=a.pref_periodos||[],lim=addD(k.slice(0,10),CRED_DIAS);
   const ok=(vs||[]).filter(v=>v.vagas_livres>0&&v.data+'|'+v.turma_id!==k&&v.data<=lim).map(v=>{const dw=pd(v.data).getDay(),md=pdias.includes(dw),mp=pper.includes(periodoOf(v.hora));return{...v,dw,md,mp,mesmo:!cat||!v.categoria||v.categoria===cat}});
   ok.sort((x,y)=>(y.mesmo-x.mesmo)||((y.md+y.mp)-(x.md+x.mp))||(x.data+x.hora).localeCompare(y.data+y.hora));
-  const nk=v=>v.data+'|'+v.turma_id,lin=v=>`${fmtLongo(v.data)} · ${esc(v.hora)}`,det=v=>[v.categoria?'Nível '+esc(v.categoria):'',v.quadra?esc(v.quadra):'',`${v.vagas_livres} vaga${v.vagas_livres>1?'s':''}`].filter(Boolean).join(' · ');
-  const best=ok.find(v=>v.mesmo),outros=ok.filter(v=>v.mesmo&&v!==best).slice(0,4),niveis=ok.filter(v=>!v.mesmo).slice(0,6);
+  const nk=v=>v.data+'|'+v.turma_id,lin=v=>`${fmtLongo(v.data)} · ${esc(v.hora)}`,det=v=>[v.extra?'Horário extra':'',v.categoria?'Nível '+esc(v.categoria):'Nível livre'+(v.niveis?' (já marcaram: '+esc(v.niveis)+')':' (a turma se forma com quem marcar)'),v.quadra?esc(v.quadra):'',`${v.vagas_livres} vaga${v.vagas_livres>1?'s':''}`].filter(Boolean).join(' · ');
+  const fixos=ok.filter(v=>!v.extra),extras=ok.filter(v=>v.extra).sort((x,y)=>(x.data+x.hora).localeCompare(y.data+y.hora)),best=fixos.find(v=>v.mesmo),outros=fixos.filter(v=>v.mesmo&&v!==best).slice(0,4),niveis=fixos.filter(v=>!v.mesmo).slice(0,6);
   const semPref=!pdias.length&&!pper.length;
   const porque=best&&(best.md||best.mp)?`Combina com suas preferências: ${[best.md?DLONGO[best.dw].toLowerCase():'',best.mp?PERIODOS.find(p=>p[0]===periodoOf(best.hora))[1].toLowerCase():''].filter(Boolean).join(', ')}`:'';
   const btnOpc=v=>`<button class="btn sm pri" data-a="reagok" data-m="${modo}" data-k="${k}" data-n="${nk(v)}">Escolher</button>`;
   box.innerHTML=(best?`<div class="card sug"><div class="okt">Melhor horário para você</div><h3 style="font-size:28px">${lin(best)}</h3><p style="margin:2px 0">${det(best)}</p>${porque?`<p style="margin:2px 0 0">${porque}</p>`:''}
     <button class="btn big okb" data-a="reagok" data-m="${modo}" data-k="${k}" data-n="${nk(best)}" style="margin-top:12px">Confirmar ${fmtD(best.data).toLowerCase()}</button></div>`
-    :`<div class="card"><p style="margin:0">Nenhum horário do seu nível com vaga até ${fmtD(lim)}.</p></div>`)
+    :(extras.length?'':`<div class="card"><p style="margin:0">Nenhum horário do seu nível com vaga até ${fmtD(lim)}.</p></div>`))
+  +(extras.length?`<div class="card" style="border:2px solid var(--ball)"><h3 style="font-size:22px">Horários extras de reposição</h3><p class="mut" style="margin:2px 0 4px">O professor abriu esses horários só nessa data.</p>${extras.map(v=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="sp"><b>${lin(v)}</b><br><span class="mut">${det(v).replace('Horário extra · ','')}</span></span>${btnOpc(v)}</div>`).join('')}</div>`:'')
   +(outros.length?`<div class="card"><h3 style="font-size:22px">Outros horários do seu nível</h3>${outros.map(v=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="sp"><b>${lin(v)}</b><br><span class="mut">${det(v)}</span></span>${btnOpc(v)}</div>`).join('')}</div>`:'')
   +(niveis.length?`<details class="card"><summary><b>Horários de outros níveis (${niveis.length})</b></summary><p class="mut" style="margin:6px 0">Prefira o seu nível${cat?' ('+cat+')':''}. Em outro nível, confirme antes com o professor.</p>${niveis.map(v=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="sp"><b>${lin(v)}</b><br><span class="mut">${det(v)}</span></span>${btnOpc(v)}</div>`).join('')}</details>`:'')
   +(semPref?`<p class="mut">Dica: marque no Perfil os dias e horários em que você pode treinar. Assim a sugestão fica melhor.</p>`:'')
@@ -747,7 +749,7 @@ function painelTopo(m,at){
     if(v===2)e.st==='remarcada'?rg.prazo++:rg.cred++;else if(v===4)ocupada(z.k,a.id)?rg.ocup++:(e.st==='falta'?rg.semocup++:0);else if(v===0)rg.sem++}));
   const rgT=rg.prazo+rg.cred+rg.ocup+rg.semocup+rg.sem;
   /* ocupação das turmas */
-  const oc=S.turmas.filter(t=>t.tipo!=='livre').map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length;return{t,n,v:t.vagas||0}}).sort((x,y)=>(y.n/(y.v||1))-(x.n/(x.v||1)));
+  const oc=S.turmas.filter(t=>t.tipo==='turma').map(t=>{const n=S.alunos.filter(a=>a.ativo&&a.turmas.includes(t.id)).length;return{t,n,v:t.vagas||0}}).sort((x,y)=>(y.n/(y.v||1))-(x.n/(x.v||1)));
   const livres=oc.reduce((s,o)=>s+Math.max(0,o.v-o.n),0),lot=oc.filter(o=>o.v&&o.n>=o.v).length;
   /* créditos */
   const cr=at.map(a=>({a,r:pendRep(a.id)})).filter(x=>x.r.length),crTot=cr.reduce((s,x)=>s+x.r.length,0);
@@ -786,6 +788,34 @@ function painelTopo(m,at){
   ${risco.map(({a,motivo})=>linha(a,'',motivo,`<a class="btn sm" target="_blank" rel="noopener" href="${wa(a,`Oi ${first(a.nome)}! Senti sua falta nas aulas. Tá tudo bem? Se precisar, dá para trocar o horário pelo app. Bora voltar!`)}">WhatsApp</a>`)).join('')}
   ${pac.map(a=>linha(a,'',`Pacote acabando: ${a.creditos} crédito(s)`,`<button class="btn sm" data-a="renovar" data-id="${a.id}">+ Pacote</button>`)).join('')}
   ${!risco.length&&!pac.length?'<p class="mut" style="margin:4px 0 0">Ninguém em risco agora.</p>':''}</div>`;
+}
+
+/* ---------- PROFESSOR: HORÁRIOS EXTRAS DE REPOSIÇÃO (numa data só) ---------- */
+const extrasFuturos=()=>S.turmas.filter(t=>t.tipo==='extra'&&t.data_unica>=TODAY).sort((x,y)=>(x.data_unica+x.hora).localeCompare(y.data_unica+y.hora));
+const marcadosExtra=t=>{const r=S.att[t.data_unica+'|'+t.id]||{};return Object.keys(r).filter(i=>r[i]===1||r[i]===3).map(A).filter(Boolean)};
+function extrasCard(){
+  const ex=extrasFuturos(),comCred=S.alunos.filter(a=>a.ativo&&pendRep(a.id).length).length,by={};
+  ex.forEach(t=>(by[t.data_unica]=by[t.data_unica]||[]).push(t));
+  return `<div class="card" style="border:2px solid var(--ball)"><div class="row"><div class="sp"><b>Horários extras de reposição</b><div class="mut">Abra horários numa data só, como um sábado livre. Quem tem aula para repor marca pelo app. ${comCred?`Hoje ${comCred} aluno${comCred>1?'s têm':' tem'} aula para repor.`:'Hoje ninguém tem aula para repor.'}</div></div><button class="btn sm pri" data-a="newextra">+ Abrir horários</button></div>
+  ${Object.keys(by).map(d=>`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div class="row"><b>${fmtLongo(d)}</b><span class="sp"></span><button class="btn sm" data-a="avisoextra" data-d="${d}">Mensagem para o grupo</button></div>
+    ${by[d].map(t=>{const ms=marcadosExtra(t),cats=ms.map(catAluno).filter(Boolean).sort();return `<div class="row" style="padding:6px 0"><span class="sp"><b>${t.hora}</b> · ${t.categoria?'Nível '+esc(t.categoria):'Nível livre'}${t.quadra?' · '+esc(t.quadra):''}<br><span class="mut">${ms.length}/${t.vagas} marcados${ms.length?': '+ms.map(a=>esc(first(a.nome))+(catAluno(a)?' ('+catAluno(a)+')':'')).join(', '):''}</span></span>${ms.length?'':`<button class="btn sm" data-a="delextra" data-id="${t.id}">Remover</button>`}</div>`}).join('')}</div>`).join('')}</div>`;
+}
+function fExtra(){
+  const sab=(()=>{let d=TODAY;while(pd(d).getDay()!==6)d=addD(d,1);return d})();
+  const hs=['07:00','08:00','09:00','10:00','11:00','16:00','17:00','18:00','19:00','20:00'];
+  return `<div class="row"><h2>Abrir horários extras</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div>
+  <p class="mut">Os horários aparecem só nessa data, para quem tem aula para repor ou quer trocar uma aula. Não entram na grade fixa nem na agenda pública.</p>
+  <form id="fextra"><label for="xd">Data</label><input id="xd" type="date" value="${sab}" min="${TODAY}" required>
+  <label>Horários</label><div class="cks">${hs.map(h=>`<label class="ckc"><input type="checkbox" name="xh" value="${h}" ${['08:00','09:00','10:00'].includes(h)?'checked':''}><span>${h.replace(':00','h')}</span></label>`).join('')}</div>
+  <label for="xv">Vagas por horário</label><input id="xv" type="number" min="1" max="12" value="4" required>
+  <label>Nível</label><div class="tri">${[['','Livre'],['D','D'],['C','C'],['B','B'],['A','A']].map(([v,l])=>`<label class="t-cat"><input type="radio" name="xc" value="${v}" ${v===''?'checked':''}>${l}</label>`).join('')}</div>
+  <p class="mut" style="margin:4px 0 0">Livre: a turma se forma com quem marcar, e cada aluno vê o nível de quem já reservou.</p>
+  <label for="xq">Quadra</label><input id="xq" value="Quadra 1">
+  <button class="btn pri big" style="margin-top:16px">Abrir horários</button></form>`;
+}
+function msgExtra(d){
+  const ts=extrasFuturos().filter(t=>t.data_unica===d);
+  return `Pessoal, abri horários extras de reposição em ${fmtLongo(d).toLowerCase()}: ${ts.map(t=>t.hora.replace(':00','h')).join(', ')}${ts.every(t=>!t.categoria)?', com nível livre':''}.\nQuem tem aula para repor marca pelo app, em Aulas > Aulas para repor. Vagas limitadas!\n${location.origin}`;
 }
 
 
@@ -1039,6 +1069,10 @@ document.addEventListener('click',async e=>{
     case'delpart':if(b.dataset.ok){const c=S.conq.find(q=>q.id===d.id);S.conq=S.conq.filter(q=>q!==c);close();render();await run(sb.from('conquistas').delete().eq('id',c.id))}else{b.dataset.ok=1;b.textContent='Toque de novo para apagar'}break;
     case'turma':modal(fTurma(T(d.id)));break;
     case'newturma':modal(fTurma(null));break;
+    case'newextra':modal(fExtra());break;
+    case'delextra':{const t=T(d.id);if(t&&marcadosExtra(t).length){toast('Alguém já marcou esse horário. Para desmarcar, cancele a aula em Presença.');break}
+      const r=await sb.from('turmas').delete().eq('id',d.id);if(r.error){toast('Não deu para remover agora.');break}S.turmas=S.turmas.filter(x=>x.id!==d.id);render();toast('Horário removido.',1)}break;
+    case'avisoextra':{const tx=msgExtra(d.d);modal(`<div class="row"><h2>Mensagem para o grupo</h2><span class="sp"></span><button class="btn sm" data-a="close">Fechar</button></div><textarea id="leg" rows="6">${esc(tx)}</textarea><button class="btn big pri" data-a="copyleg" style="margin-top:10px">Copiar mensagem</button><a class="btn big" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tx)}">Abrir no WhatsApp</a>`)}break;
     case'delturma':{const n=S.alunos.filter(x=>x.turmas.includes(d.id));if(b.dataset.ok){S.turmas=S.turmas.filter(t=>t.id!==d.id);n.forEach(x=>x.turmas=x.turmas.filter(t=>t!==d.id));close();render();
       await Promise.all(n.map(x=>run(sb.from('alunos').update({turmas:x.turmas}).eq('id',x.id))));await run(sb.from('turmas').delete().eq('id',d.id));await reload();render()}
       else{b.dataset.ok=1;b.textContent=`Toque de novo para excluir (apaga também o histórico de presença desta turma${n.length?` e tira ${n.length} aluno(s) dela`:''})`}}break;
@@ -1164,6 +1198,14 @@ document.addEventListener('submit',async e=>{
     const id=f.dataset.id,notas={};FUND.forEach((x,i)=>notas[x]=+$('#ev'+i).value);lock(true);
     await run(sb.from('avaliacoes').insert({aluno_id:id,data:TODAY,notas,comentario:v('evc')||null}));
     (S.evals[id]=S.evals[id]||[]).push({data:TODAY,notas,com:v('evc')});modal(fAluno(A(id)));toast('Avaliação salva.',1);
+  }else if(f.id==='fextra'){
+    const dt=v('xd'),hs=[...f.querySelectorAll('[name=xh]:checked')].map(x=>x.value),vg=Math.max(1,Math.min(12,+v('xv')||4)),cat=(f.querySelector('[name=xc]:checked')||{}).value||null;
+    if(!dt||dt<TODAY){toast('Escolha uma data a partir de hoje.');return}if(!hs.length){toast('Marque pelo menos um horário.');return}
+    const ja=S.turmas.filter(t=>t.tipo==='extra'&&t.data_unica===dt).map(t=>t.hora),novos=hs.filter(h=>!ja.includes(h));
+    if(!novos.length){toast('Esses horários já estão abertos nessa data.');return}
+    lock(true);const{data,error}=await sb.from('turmas').insert(novos.map(h=>({tipo:'extra',data_unica:dt,dias:[pd(dt).getDay()],hora:h,nivel:'Reposição extra',vagas:vg,quadra:v('xq')||null,categoria:cat,publico:false}))).select();lock(false);
+    if(error){toast('Não deu para abrir. Rodou o script extras.txt no Supabase?');return}
+    (data||[]).forEach(t=>S.turmas.push({...t,dias:t.dias||[],vagas:+t.vagas,tipo:'extra',publico:false}));close();render();toast(`${novos.length} horário${novos.length>1?'s':''} aberto${novos.length>1?'s':''} em ${fmtD(dt).toLowerCase()}.`,1);
   }else if(f.id==='fturma'){
     const id=f.dataset.id,cat=(f.querySelector('[name=tc]:checked')||{}).value||null,tipo=(f.querySelector('[name=tt]:checked')||{}).value||'turma',row={tipo,publico_alvo:v('tpa')||null,duracao:(+v('tdu')>=15&&+v('tdu')<=240)?+v('tdu'):null,publico:f.querySelector('#tpub').checked,vaga_cat:(f.querySelector('[name=vc]:checked')||{}).value||null,vaga_genero:v('vg')||null,vaga_qtd:+v('vq')||null,id:id||uid(),dias:[...f.querySelectorAll('[name=dd]:checked')].map(x=>+x.value),hora:v('th')||'18:00',nivel:v('tn')||(tipo==='livre'?'Horário livre':cat?'Turma '+cat:'Turma'),quadra:v('tq')||null,vagas:+v('tv')||6,categoria:cat};
     lock(true);await run(sb.from('turmas').upsert(row));close();await reload();render();
